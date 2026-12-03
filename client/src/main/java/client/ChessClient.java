@@ -55,7 +55,7 @@ public class ChessClient {
         }
     }
 
-    int getNumber(char c) {
+    private int getNumber(char c) {
         return c - 'a' + 1;
     }
 
@@ -173,7 +173,7 @@ public class ChessClient {
                     System.out.println("highlight <COLUMN> <ROW> - highlight all possible moves that the specified" +
                             "chess piece can make.");
                     System.out.println("leave - exits the game you are currently playing without ending it.");
-                    System.out.println("move <START_COLUMN,START_ROW> <END_COLUMN,END_ROW> - tell the game what" +
+                    System.out.println("move <START_COLUMNSTART_ROW> <END_COLUMNEND_ROW> - tell the game what" +
                             "move you would like to make. Ex: If I want to move my bishop from c1 to f4, I would " +
                             "enter \"move c1 f4\"");
                     System.out.println("redraw - redraws the chess board (can help if board fails to update).");
@@ -192,6 +192,14 @@ public class ChessClient {
                 case "leave":
                     inGame = false;
                     break;
+                case "move":
+                    String[] loc1 = parts[1].split("");
+                    String[] loc2 = parts[2].split("");
+                    var move = new ChessMove(
+                            new ChessPosition(Integer.parseInt(loc1[1]), getNumber(loc1[0].charAt(0))),
+                            new ChessPosition(Integer.parseInt(loc2[1]), getNumber(loc2[0].charAt(0))),
+                            null);
+
                 default:
                     System.out.println("Invalid input. Please try again.");
             }
