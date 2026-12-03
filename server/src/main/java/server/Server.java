@@ -33,6 +33,8 @@ public class Server {
         javalin.get("/game", this::listGames);
 
         javalin.put("/game", this::joinGame);
+
+//        javalin.put("/ws", this::)
     }
 
     public void clear(Context ctx) {

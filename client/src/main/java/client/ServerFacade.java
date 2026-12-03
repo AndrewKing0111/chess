@@ -16,7 +16,6 @@ public class ServerFacade {
 
     public ServerFacade(String url) throws ResponseException {
         serverUrl = url;
-        clear();
     }
 
     public void clear() throws ResponseException {
