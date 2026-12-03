@@ -1,9 +1,6 @@
 package client;
 
-import chess.ChessBoard;
-import chess.ChessGame;
-import chess.ChessPiece;
-import chess.ChessPosition;
+import chess.*;
 import model.GameData;
 
 import java.io.IOException;
@@ -19,6 +16,9 @@ import static ui.EscapeSequences.*;
 public class ChessClient {
     private final ServerFacade serverFacade;
     private State state = LOGGED_OUT;
+    private boolean inGame = false;
+    private ChessGame.TeamColor currentTeamColor;
+    private GameData currentGame;
     private ArrayList<String> authTokens = new ArrayList<>();
 
     public ChessClient() {
@@ -37,18 +37,26 @@ public class ChessClient {
         var scanner = new Scanner(System.in);
         String userInput;
 
-        System.out.printf("%s Welcome to 240 Chess! %s\nType 'help' to get started.\n", WHITE_KING, BLACK_KING);
+        System.out.printf("%s Welcome to 240 Chess! %s\nType 'help' in any screen for helo with available commands.\n", WHITE_KING, BLACK_KING);
         while (true) {
-            System.out.printf("[%s] >>> ", state);
+            System.out.printf("[%s] >>> ", (inGame) ? "In Game":state);
             userInput = scanner.nextLine();
             String[] userInputParts = userInput.split(" ");
 
             if (state.equals(LOGGED_OUT)) {
                 loggedOutMenu(userInputParts);
             } else {
-                loggedInMenu(userInputParts);
+                if (inGame) {
+                    inGameMenu(userInputParts);
+                } else {
+                    loggedInMenu(userInputParts);
+                }
             }
         }
+    }
+
+    int getNumber(char c) {
+        return c - 'a' + 1;
     }
 
     private void loggedOutMenu(String[] parts) {
@@ -108,10 +116,15 @@ public class ChessClient {
                     serverFacade.joinGame(parts[1], String.valueOf(gameData.gameID()), authTokens.getFirst());
 
                     if (parts[1].equals("WHITE")) {
-                        renderBoard(gameData, WHITE);
+                        currentTeamColor = WHITE;
+                        renderBoard(gameData, WHITE, null);
                     } else {
-                        renderBoard(gameData, BLACK);
+                        currentTeamColor = BLACK;
+                        renderBoard(gameData, BLACK, null);
                     }
+
+                    inGame = true;
+                    currentGame = gameData;
 
                     break;
                 case "list":
@@ -137,12 +150,44 @@ public class ChessClient {
                     if (gameData == null) {
                         throw new ResponseException(ResponseException.Code.ClientError, "Game not found!");
                     }
-                    renderBoard(gameData, WHITE);
+                    renderBoard(gameData, WHITE, null);
                     break;
                 case "quit":
                     System.out.println("Thanks for playing!");
                     System.exit(0);
                     break;
+                default:
+                    System.out.println("Invalid input. Please try again.");
+            }
+        } catch (Exception ex) {
+            printException(ex);
+        }
+    }
+
+    private void inGameMenu(String[] parts) {
+        renderBoard(currentGame, currentTeamColor, null);
+        try {
+            switch (parts[0]) {
+                case "help":
+                    System.out.println("help - with possible commands");
+                    System.out.println("highlight <COLUMN> <ROW> - highlight all possible moves that the specified" +
+                            "chess piece can make.");
+                    System.out.println("leave - exits the game you are currently playing without ending it.");
+                    System.out.println("move <START_COLUMN,START_ROW> <END_COLUMN,END_ROW> - tell the game what" +
+                            "move you would like to make. Ex: If I want to move my bishop from c1 to f4, I would " +
+                            "enter \"move c1 f4\"");
+                    System.out.println("redraw - redraws the chess board (can help if board fails to update).");
+                    System.out.println("resign - you will receive a confirmation prompt. If confirmed, you will" +
+                            "forfeit the game. You will not automatically leave the game.");
+                    break;
+                case "highlight":
+                    var piecePosition = new ChessPosition(Integer.parseInt(parts[2]), getNumber(parts[1].charAt(0)));
+                    Collection<ChessMove> validMoves = currentGame.game().validMoves(piecePosition);
+                    ArrayList<ChessPosition> spacesToHighlight = new ArrayList<>();
+                    for (var move : validMoves) {
+                        spacesToHighlight.add(move.getEndPosition());
+                    }
+                    renderBoard(currentGame, currentTeamColor, spacesToHighlight);
                 default:
                     System.out.println("Invalid input. Please try again.");
             }
@@ -166,7 +211,7 @@ public class ChessClient {
         return null;
     }
 
-    private void renderBoard(GameData gameData, ChessGame.TeamColor teamColor) {
+    private void renderBoard(GameData gameData, ChessGame.TeamColor teamColor, Collection<ChessPosition> validMoves) {
         ChessBoard board = gameData.game().getBoard();
         // First row
         printFirstAndLastRow(teamColor);
@@ -189,9 +234,19 @@ public class ChessClient {
                 }
                 ChessPiece piece = board.getPiece(new ChessPosition(row, col));
                 // If no piece, add a blank square
-                if (piece == null) {
-                    sb.append(bgColor).append("   ");
+                if (validMoves != null) {
+                    if (validMoves.contains(new ChessPosition(row, col))) {
+                        sb.append(((row + col) % 2 == 0) ? SET_BG_COLOR_LIGHT_GREEN:SET_BG_COLOR_DARK_GREEN);
+                    } else {
+                        sb.append(bgColor);
+                    }
                 } else {
+                    sb.append(bgColor);
+                }
+                if (piece == null) {
+                    sb.append("   ");
+                } else {
+
                     // Render each piece according to the correct bg color and team color
                     if (board.getPiece(new ChessPosition(row, col)).getTeamColor() == WHITE) {
                         sb.append(bgColor).append(SET_TEXT_COLOR_RED);
