@@ -185,9 +185,13 @@ public class ChessClient {
                     Collection<ChessMove> validMoves = currentGame.game().validMoves(piecePosition);
                     ArrayList<ChessPosition> spacesToHighlight = new ArrayList<>();
                     for (var move : validMoves) {
-                        spacesToHighlight.add(move.getEndPosition());
+                        spacesToHighlight.add(new ChessPosition(move.getEndPosition().getRow(), 9 - move.getEndPosition().getColumn()));
                     }
                     renderBoard(currentGame, currentTeamColor, spacesToHighlight);
+                    break;
+                case "leave":
+                    inGame = false;
+                    break;
                 default:
                     System.out.println("Invalid input. Please try again.");
             }
@@ -211,7 +215,7 @@ public class ChessClient {
         return null;
     }
 
-    private void renderBoard(GameData gameData, ChessGame.TeamColor teamColor, Collection<ChessPosition> validMoves) {
+    private void renderBoard(GameData gameData, ChessGame.TeamColor teamColor, Collection<ChessPosition> spacesToHighlight) {
         ChessBoard board = gameData.game().getBoard();
         // First row
         printFirstAndLastRow(teamColor);
@@ -234,8 +238,8 @@ public class ChessClient {
                 }
                 ChessPiece piece = board.getPiece(new ChessPosition(row, col));
                 // If no piece, add a blank square
-                if (validMoves != null) {
-                    if (validMoves.contains(new ChessPosition(row, col))) {
+                if (spacesToHighlight != null) {
+                    if (spacesToHighlight.contains(new ChessPosition(row, col))) {
                         sb.append(((row + col) % 2 == 0) ? SET_BG_COLOR_LIGHT_GREEN:SET_BG_COLOR_DARK_GREEN);
                     } else {
                         sb.append(bgColor);
