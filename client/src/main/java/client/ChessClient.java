@@ -1,7 +1,11 @@
 package client;
 
 import chess.*;
+import client.websocket.NotificationObserver;
+import client.websocket.WebSocketFacade;
 import model.GameData;
+import websocket.commands.MakeMoveCommand;
+import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -16,10 +20,11 @@ import static ui.EscapeSequences.*;
 public class ChessClient {
     private final ServerFacade serverFacade;
     private State state = LOGGED_OUT;
-    private boolean inGame = false;
+    private WebSocketFacade ws;
     private ChessGame.TeamColor currentTeamColor;
     private GameData currentGame;
     private ArrayList<String> authTokens = new ArrayList<>();
+    private NotificationObserver notificationObserver;
 
     public ChessClient() {
         try {
@@ -30,6 +35,7 @@ public class ChessClient {
 
         try {
             serverFacade = new ServerFacade("http://localhost:8080");
+            ws = new WebSocketFacade("http://localhost:8080", notificationObserver);
         } catch (Exception ex) {
             printException(ex);
         }
@@ -39,18 +45,14 @@ public class ChessClient {
 
         System.out.printf("%s Welcome to 240 Chess! %s\nType 'help' in any screen for helo with available commands.\n", WHITE_KING, BLACK_KING);
         while (true) {
-            System.out.printf("[%s] >>> ", (inGame) ? "In Game":state);
+            System.out.printf("[%s] >>> ", state);
             userInput = scanner.nextLine();
             String[] userInputParts = userInput.split(" ");
 
-            if (state.equals(LOGGED_OUT)) {
-                loggedOutMenu(userInputParts);
-            } else {
-                if (inGame) {
-                    inGameMenu(userInputParts);
-                } else {
-                    loggedInMenu(userInputParts);
-                }
+            switch (state) {
+                case LOGGED_OUT -> loggedOutMenu(userInputParts);
+                case LOGGED_IN -> loggedInMenu(userInputParts);
+                case IN_GAME -> inGameMenu(userInputParts);
             }
         }
     }
@@ -123,8 +125,9 @@ public class ChessClient {
                         renderBoard(gameData, BLACK, null);
                     }
 
-                    inGame = true;
+                    state = IN_GAME;
                     currentGame = gameData;
+                    ws.connect(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authTokens.getFirst(), gameData.gameID()));
 
                     break;
                 case "list":
@@ -190,7 +193,7 @@ public class ChessClient {
                     renderBoard(currentGame, currentTeamColor, spacesToHighlight);
                     break;
                 case "leave":
-                    inGame = false;
+                    state = LOGGED_IN;
                     break;
                 case "move":
                     String[] loc1 = parts[1].split("");
@@ -199,7 +202,23 @@ public class ChessClient {
                             new ChessPosition(Integer.parseInt(loc1[1]), getNumber(loc1[0].charAt(0))),
                             new ChessPosition(Integer.parseInt(loc2[1]), getNumber(loc2[0].charAt(0))),
                             null);
+                    break;
+                case "redraw":
+                    renderBoard(currentGame, currentTeamColor, null);
+                    break;
+                case "resign":
+                    System.out.println("Are you sure you want to forfeit the game? (y/n)");
+                    Scanner scanner = new Scanner(System.in);
+                    String userInput = scanner.nextLine();
 
+                    switch (userInput) {
+                        case "y":
+                            break;
+                        case "n":
+                            break;
+                        default:
+                            System.out.println("Invalid input. Please try again.");
+                    }
                 default:
                     System.out.println("Invalid input. Please try again.");
             }

@@ -34,7 +34,7 @@ public class Server {
 
         javalin.put("/game", this::joinGame);
 
-//        javalin.put("/ws", this::)
+        javalin.put("/ws", this::webSocketHandler);
     }
 
     public void clear(Context ctx) {
@@ -120,6 +120,10 @@ public class Server {
         } catch (DataAccessException error) {
             setCTXState(ctx, error);
         }
+    }
+
+    public void webSocketHandler(Context ctx) {
+        String authToken = ctx.header("authorization");
     }
 
     public void setCTXState(Context ctx, DataAccessException error) {

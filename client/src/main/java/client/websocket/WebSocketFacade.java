@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import client.ResponseException;
 
 import jakarta.websocket.*;
+import websocket.commands.MakeMoveCommand;
+import websocket.commands.UserGameCommand;
 
 import javax.management.Notification;
 import java.io.IOException;
@@ -38,6 +40,10 @@ public class WebSocketFacade extends Endpoint {
     //Endpoint requires this method, but you don't have to do anything
     @Override
     public void onOpen(Session session, EndpointConfig endpointConfig) {
+    }
+
+    public void connect(UserGameCommand command) {
+
     }
 
 //    public void enterPetShop(String visitorName) throws ResponseException {
