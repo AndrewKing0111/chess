@@ -39,30 +39,11 @@ public class Server {
 
         javalin.put("/game", this::joinGame);
 
-        javalin.post("/ws", this::makeMove);
-
-        javalin.get("/ws", this::loadGame);
-
         javalin.ws("/ws", ws -> {
             ws.onConnect(webSocketHandler);
             ws.onMessage(webSocketHandler);
             ws.onClose(webSocketHandler);
         });
-    }
-
-    public void makeMove(Context ctx) {
-
-    }
-
-    public void loadGame(Context ctx) {
-        var message = new Gson().fromJson(ctx.body(), LoadGameMessage.class);
-        try {
-            var game = service.getGame(message.getAuthToken(), message.getGameID());
-            ctx.status(200);
-            ctx.result(new Gson().toJson(game));
-        } catch (DataAccessException error) {
-            setCTXState(ctx, error);
-        }
     }
 
     public void clear(Context ctx) {

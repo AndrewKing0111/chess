@@ -168,7 +168,6 @@ public class ChessClient implements NotificationObserver{
     }
 
     private void inGameMenu(String[] parts) {
-        renderBoard(currentGame, currentTeamColor, null);
         try {
             switch (parts[0]) {
                 case "help":
@@ -195,6 +194,8 @@ public class ChessClient implements NotificationObserver{
                     break;
                 case "leave":
                     state = LOGGED_IN;
+                    ws.leave(authTokens.getFirst(), currentGame.gameID());
+                    currentGame = null;
                     break;
                 case "move":
                     String[] loc1 = parts[1].split("");

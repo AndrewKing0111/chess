@@ -43,6 +43,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     command = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
                     makeMove(connection, (MakeMoveCommand) command);
                     break;
+                case LEAVE:
+                    leave(connection);
+                    break;
             }
         } catch (Exception ex) {
             //
@@ -89,10 +92,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     private void leave(Connection connection) {
         var membership = connections.remove(connection);
-        if (membership.username() != null) {
-            var message = String.format("%s left the game.", membership.username());
-            var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
-            connections.broadcastToGame(membership.gameID(), connection, notification);
+        if (membership == null) {
+            return;
         }
+        var message = String.format("%s left the game.", membership.username());
+        var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
+        connections.broadcastToGame(membership.gameID(), connection, notification);
     }
 }
