@@ -12,6 +12,7 @@ import io.javalin.websocket.WsConnectHandler;
 import io.javalin.websocket.WsMessageContext;
 import io.javalin.websocket.WsMessageHandler;
 import service.Service;
+import websocket.commands.LeaveCommand;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
@@ -54,7 +55,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     makeMove(connection, moveCommand);
                     break;
                 case LEAVE:
-                    leave(connection);
+                    leave(connection, command);
                     break;
                 case RESIGN:
                     resign(connection, command);
@@ -164,14 +165,21 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return (char)(n - 1 + 'a');
     }
 
-    private void leave(Connection connection) {
-        var membership = connections.remove(connection);
-        if (membership == null) {
-            return;
-        }
-        var message = String.format("%s left the game.", membership.username());
+    private void leave(Connection connection, UserGameCommand command)
+            throws DataAccessException{
+        String username = service.getUsername(command.getAuthToken());
+        var message = String.format("%s left the game.", username);
         var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
-        connections.broadcastToGame(membership.gameID(), connection, notification);
+        connections.broadcastToGame(command.getGameID(), connection, notification);
+
+        var authToken = command.getAuthToken();
+        var gameData = service.getGame(authToken, command.getGameID());
+        if (username.equals(gameData.whiteUsername())) {
+            service.leaveGame(authToken, gameData, WHITE);
+        } else if (username.equals(gameData.blackUsername())) {
+            service.leaveGame(authToken, gameData, BLACK);
+        }
+        removeAndNotify(connection, " left the game.");
     }
 
     private void resign(Connection connection, UserGameCommand command) {
@@ -180,7 +188,18 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     @Override
     public void handleClose(WsCloseContext ctx) {
-        System.out.println("Websocket closed");
-        leave(new SessionConnection(ctx.session));
+        removeAndNotify(new SessionConnection(ctx.session), " disconnected.");
+    }
+
+    private void removeAndNotify(Connection connection, String suffix) {
+        var membership = connections.remove(connection);
+        if (membership == null) {
+            return;
+        }
+
+        var notification = new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION,
+                membership.username() + suffix);
+        connections.broadcastToGame(membership.gameID(), connection, notification);
     }
 }

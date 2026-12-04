@@ -73,6 +73,9 @@ public class ChessClient implements NotificationObserver{
     private void loggedOutMenu(String[] parts) {
         try {
             switch (parts[0]) {
+                case "clear":
+                    serverFacade.clear();
+                    break;
                 case "help":
                     System.out.println("help - with possible commands");
                     System.out.println("login <USERNAME> <PASSWORD> - to play chess");
@@ -105,6 +108,9 @@ public class ChessClient implements NotificationObserver{
     private void loggedInMenu(String[] parts) {
         try {
             switch (parts[0]) {
+                case "clear":
+                    serverFacade.clear();
+                    break;
                 case "create":
                     serverFacade.createGame(parts[1], authTokens.getFirst());
                     break;
@@ -128,10 +134,8 @@ public class ChessClient implements NotificationObserver{
 
                     if (parts[1].equals("WHITE")) {
                         currentTeamColor = WHITE;
-                        renderBoard(gameData, WHITE, null);
                     } else {
                         currentTeamColor = BLACK;
-                        renderBoard(gameData, BLACK, null);
                     }
 
                     state = IN_GAME;

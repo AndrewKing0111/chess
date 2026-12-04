@@ -171,9 +171,31 @@ public class DatabaseGameDAO implements GameDAO {
     }
 
     @Override
-    public void leaveGame(String authToken, GameData game, int gameID, ChessGame.TeamColor teamColor)
-            throws DataAccessException {
+    public void leaveGame(String authToken, GameData game, int gameID,
+                          ChessGame.TeamColor teamColor) throws DataAccessException {
+        if (game == null || game.gameID() != gameID || teamColor == null) {
+            throw new DataAccessException("bad request");
+        }
 
+        boolean isWhite = teamColor == ChessGame.TeamColor.WHITE;
+        String column = isWhite ? "whiteUsername" : "blackUsername";
+        String seatedUsername = isWhite ? game.whiteUsername() : game.blackUsername();
+
+        if (seatedUsername == null) {
+            return;
+        }
+
+        String sql = "UPDATE games SET " + column + " = NULL"
+                + " WHERE gameID = ? AND " + column + " = ?";
+
+        try (Connection conn = DatabaseManager.getConnection();
+             var statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, gameID);
+            statement.setString(2, seatedUsername);
+            statement.executeUpdate();
+        } catch (SQLException ex) {
+            throw new DataAccessException("Failed to clear the player's seat", ex);
+        }
     }
 
     @Override
