@@ -1,6 +1,5 @@
 package server.websocket;
 
-import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.io.IOException;
@@ -62,5 +61,9 @@ public class ConnectionManager {
         if (membership != null) {
             members.remove(recipient, membership);
         }
+    }
+
+    public Membership getMembership(Connection connection) {
+        return members.get(connection);
     }
 }

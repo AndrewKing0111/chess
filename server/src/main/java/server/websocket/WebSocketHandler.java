@@ -15,6 +15,7 @@ import model.GameData;
 import service.Service;
 import websocket.commands.LeaveCommand;
 import websocket.commands.MakeMoveCommand;
+import websocket.commands.ResignCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
@@ -51,14 +52,12 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                             service.getGame(command.getAuthToken(), command.getGameID())));
                     break;
                 case MAKE_MOVE:
-                    var moveCommand = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
-                    makeMove(connection, moveCommand);
+                    makeMove(connection, new Gson().fromJson(ctx.message(), MakeMoveCommand.class));
                     break;
                 case LEAVE:
-                    var leaveCommand = new Gson().fromJson(ctx.message(), LeaveCommand.class);
-                    leave(connection, leaveCommand);
+                    leave(connection, new Gson().fromJson(ctx.message(), LeaveCommand.class));
                 case RESIGN:
-                    resign(connection, command);
+                    resign(connection, new Gson().fromJson(ctx.message(), ResignCommand.class));
             }
         } catch (Exception ex) {
             throw new DataAccessException("the server experienced an internal error");
@@ -98,7 +97,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                 username + " joined the game as " + role + "."));
     }
 
-    private void makeMove(SessionConnection connection, MakeMoveCommand command) throws DataAccessException {
+    private synchronized void makeMove(SessionConnection connection, MakeMoveCommand command) throws DataAccessException {
         Integer gameID = command.getGameID();
 
         String authToken = command.getAuthToken();
@@ -190,8 +189,50 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         removeAndNotify(connection, " left the game.");
     }
 
-    private void resign(Connection connection, UserGameCommand command) {
+    private synchronized void resign(Connection connection, ResignCommand command) {
+        if (command.isObserving()) {
+            connections.sendTo(connection, new ErrorMessage("You are an observer, you cannot resign."));
+        }
 
+        var membership = connections.getMembership(connection);
+        Integer gameID = command.getGameID();
+
+        if (membership == null || gameID == null || gameID != membership.gameID()) {
+            connections.sendTo(connection, new ErrorMessage("Error: You are not in this game."));
+            return;
+        }
+
+        String token = command.getAuthToken();
+
+        try {
+            var gameData = service.getGame(token, gameID);
+            if (gameData == null) {
+                connections.sendTo(connection, new ErrorMessage("Error: Game not found."));
+                return;
+            }
+
+            String username = service.getUsername(token);
+            boolean seated = username.equals(gameData.whiteUsername()) || username.equals(gameData.blackUsername());
+
+            if (!username.equals(membership.username()) || !seated) {
+                connections.sendTo(connection, new ErrorMessage("Error: Only a player in this game can resign."));
+                return;
+            }
+
+            if (gameData.game().isGameOver()) {
+                connections.sendTo(connection, new ErrorMessage("Error: The game is already over."));
+                return;
+            }
+
+            gameData.game().endGame();
+            service.updateGame(token, gameData);
+
+            connections.broadcastToGame(gameID, null, new NotificationMessage(
+                    ServerMessage.ServerMessageType.NOTIFICATION,
+                    username + " resigned. The game is over."));
+        } catch (DataAccessException ex) {
+            connections.sendTo(connection, new ErrorMessage("Error: Could not resign."));
+        }
     }
 
     @Override

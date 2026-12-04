@@ -237,7 +237,7 @@ public class ChessClient implements NotificationObserver{
                     break;
                 case "leave":
                     state = LOGGED_IN;
-                    ws.playerLeave(authTokens.getFirst(), currentGame.gameID());
+                    ws.leave(authTokens.getFirst(), currentGame.gameID(), currentTeamColor, observing);
                     currentGame = null;
                     observing = false;
                     break;
@@ -259,18 +259,12 @@ public class ChessClient implements NotificationObserver{
                     }
                     break;
                 case "resign":
-                    System.out.println("Are you sure you want to forfeit the game? (y/n)");
+                    System.out.print("Are you sure you want to forfeit the game? (y/n) ");
                     Scanner scanner = new Scanner(System.in);
-                    String userInput = scanner.nextLine();
-
-                    switch (userInput) {
-                        case "y":
-                            break;
-                        case "n":
-                            break;
-                        default:
-                            System.out.println("Invalid input. Please try again.");
+                    if (scanner.nextLine().trim().equalsIgnoreCase("y")) {
+                        ws.resign(authTokens.getFirst(), currentGame.gameID(), observing);
                     }
+                    break;
                 default:
                     System.out.println("Invalid input. Please try again.");
             }
