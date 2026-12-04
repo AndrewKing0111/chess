@@ -19,7 +19,7 @@ public class ChessGame {
     private TeamColor turn = WHITE;
     private ChessPosition whiteKingPos;
     private ChessPosition blackKingPos;
-    private boolean gameOver;
+    private boolean gameOver = false;
 
     public ChessGame() {
         gameBoard.resetBoard();
@@ -82,6 +82,9 @@ public class ChessGame {
      * @throws InvalidMoveException if move is invalid
      */
     public void makeMove(ChessMove move) throws InvalidMoveException {
+        if (gameOver) {
+            throw new InvalidMoveException("Game is over.");
+        }
         if (move == null) {
             throw new InvalidMoveException("Move is empty.");
         }

@@ -56,8 +56,10 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     break;
                 case LEAVE:
                     leave(connection, new Gson().fromJson(ctx.message(), LeaveCommand.class));
+                    break;
                 case RESIGN:
                     resign(connection, new Gson().fromJson(ctx.message(), ResignCommand.class));
+                    break;
             }
         } catch (Exception ex) {
             throw new DataAccessException("the server experienced an internal error");
@@ -141,6 +143,23 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                 var capturedPiece = gameData.game().getBoard().getPiece(end);
                 try {
                     gameData.game().makeMove(command.getMove());
+                    var nextTurn = gameData.game().getTeamTurn();
+                    boolean inCheck = gameData.game().isInCheck(nextTurn);
+                    boolean checkmate = inCheck && gameData.game().isInCheckmate(nextTurn);
+                    boolean stalemate = !inCheck && gameData.game().isInStalemate(nextTurn);
+
+                    if (checkmate) {
+                        gameData.game().endGame();
+                        connections.broadcastToGame(gameID, null, new NotificationMessage(
+                                ServerMessage.ServerMessageType.NOTIFICATION, "Checkmate! " + username +
+                                " has won the game!"));
+                    } else if (stalemate) {
+                        connections.broadcastToGame(gameID, null, new NotificationMessage(
+                                ServerMessage.ServerMessageType.NOTIFICATION, "Stalemate! The game is over."));
+                    }
+
+                    service.updateGame(authToken, gameData);
+
                     connections.broadcastToGame(gameID, connection, new NotificationMessage(
                             ServerMessage.ServerMessageType.NOTIFICATION, username + " moved " + pieceType +
                             " from " + startLetter + start.getRow() + " to " + endLetter + end.getRow() + ","));
@@ -156,7 +175,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                                 username + "'s " + pieceType + " took " + opponentUsername + "'s " +
                                         capturedPiece.getPieceType()));
                     }
-                    service.updateGame(authToken, gameData);
                 } catch (DataAccessException ex) {
                     connections.sendTo(connection, new ErrorMessage("Invalid move."));
                 }
