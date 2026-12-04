@@ -8,7 +8,7 @@ import model.*;
 import service.Service;
 import server.websocket.ConnectionManager;
 import server.websocket.WebSocketHandler;
-import websocket.messages.Load_GameServerMessage;
+import websocket.messages.LoadGameMessage;
 
 public class Server {
 
@@ -55,7 +55,7 @@ public class Server {
     }
 
     public void loadGame(Context ctx) {
-        var message = new Gson().fromJson(ctx.body(), Load_GameServerMessage.class);
+        var message = new Gson().fromJson(ctx.body(), LoadGameMessage.class);
         try {
             var game = service.getGame(message.getAuthToken(), message.getGameID());
             ctx.status(200);

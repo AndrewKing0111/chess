@@ -9,7 +9,7 @@ import io.javalin.websocket.WsMessageContext;
 import io.javalin.websocket.WsMessageHandler;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
-import websocket.messages.Notification;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
@@ -33,13 +33,24 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             var command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
             switch (command.getCommandType()) {
                 case CONNECT:
-
+                    connect(connection, command);
+                    break;
                 case MAKE_MOVE:
                     command = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
                     makeMove(connection, (MakeMoveCommand) command);
+                    break;
             }
         } catch (Exception ex) {
             //
+        }
+    }
+
+    private void connect(SessionConnection connection, UserGameCommand command) {
+        String username = "test";
+        if (!username.isEmpty()) {
+            var message = String.format("%s has joined the game.", username);
+            var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
+            connections.broadcastAll(notification);
         }
     }
 
@@ -54,10 +65,10 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     private void leave(Connection connection) {
-        String visitorName = connections.remove(connection);
-        if (visitorName != null) {
-            var message = String.format("%s left the shop", visitorName);
-            var notification = new Notification(ServerMessage.ServerMessageType.NOTIFICATION, message);
+        String username = connections.remove(connection);
+        if (username != null) {
+            var message = String.format("%s left the game.", username);
+            var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
             connections.broadcastAll(notification);
         }
     }

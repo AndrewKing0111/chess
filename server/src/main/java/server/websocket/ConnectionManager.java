@@ -1,6 +1,6 @@
 package server.websocket;
 
-import websocket.messages.Notification;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.io.IOException;
@@ -25,7 +25,7 @@ public class ConnectionManager {
         return visitors.remove(connection);
     }
 
-    public void broadcastAll(Notification notification) {
+    public void broadcastAll(NotificationMessage notification) {
         broadcastAll(null, notification);
     }
 

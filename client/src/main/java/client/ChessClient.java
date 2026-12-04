@@ -4,8 +4,6 @@ import chess.*;
 import client.websocket.NotificationObserver;
 import client.websocket.WebSocketFacade;
 import model.GameData;
-import websocket.commands.MakeMoveCommand;
-import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
