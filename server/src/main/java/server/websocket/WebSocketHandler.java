@@ -7,6 +7,10 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsConnectHandler;
 import io.javalin.websocket.WsMessageContext;
 import io.javalin.websocket.WsMessageHandler;
+import websocket.commands.MakeMoveCommand;
+import websocket.commands.UserGameCommand;
+import websocket.messages.Notification;
+import websocket.messages.ServerMessage;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
@@ -24,12 +28,23 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     @Override
     public void handleMessage(WsMessageContext ctx) {
-        Action action = new Gson().fromJson(ctx.message(), Action.class);
         var connection = new SessionConnection(ctx.session);
-        switch (action.type()) {
-            case ENTER -> enter(action.visitorName(), connection);
-            case EXIT -> leave(connection);
+        try {
+            var command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
+            switch (command.getCommandType()) {
+                case CONNECT:
+
+                case MAKE_MOVE:
+                    command = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
+                    makeMove(connection, (MakeMoveCommand) command);
+            }
+        } catch (Exception ex) {
+            //
         }
+    }
+
+    private void makeMove(SessionConnection connection, MakeMoveCommand command) {
+
     }
 
     @Override
@@ -38,38 +53,12 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         leave(new SessionConnection(ctx.session));
     }
 
-    private void enter(String visitorName, Connection connection) {
-        connections.add(connection, visitorName);
-        var message = String.format("%s is in the shop", visitorName);
-        var notification = new Notification(Notification.Type.ARRIVAL, message);
-        connections.broadcastAll(connection, notification);
-    }
-
-    /**
-     * Used by both an explicit EXIT and a dropped socket. The name comes from the
-     * recorded ENTER rather than the client, and nothing is announced for a
-     * connection that never entered or has already left.
-     */
     private void leave(Connection connection) {
         String visitorName = connections.remove(connection);
         if (visitorName != null) {
             var message = String.format("%s left the shop", visitorName);
-            var notification = new Notification(Notification.Type.DEPARTURE, message);
+            var notification = new Notification(ServerMessage.ServerMessageType.NOTIFICATION, message);
             connections.broadcastAll(notification);
         }
-    }
-
-    @Override
-    public void petRescued(Pet pet) {
-        makeNoise(String.format("%s was rescued and says %s", pet.name(), pet.sound()));
-    }
-
-    @Override
-    public void petAdopted(Pet pet) {
-        makeNoise(String.format("%s was adopted and says %s", pet.name(), pet.sound()));
-    }
-
-    private void makeNoise(String message) {
-        connections.broadcastAll(new Notification(Notification.Type.NOISE, message));
     }
 }

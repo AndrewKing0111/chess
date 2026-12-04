@@ -171,13 +171,11 @@ public class Server {
     }
 
     public int run(int desiredPort) {
-        httpHandler.start(desiredPort);
         javalin.start(desiredPort);
         return javalin.port();
     }
 
     public void stop() {
-        httpHandler.stop();
         javalin.stop();
     }
 

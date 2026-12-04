@@ -1,5 +1,6 @@
 package server.websocket;
 
+import websocket.messages.Notification;
 import websocket.messages.ServerMessage;
 
 import java.io.IOException;
@@ -20,11 +21,11 @@ public class ConnectionManager {
     /**
      * @return the visitor's name, or null if the connection never entered
      */
-    public String remove(ServerMessage connection) {
+    public String remove(Connection connection) {
         return visitors.remove(connection);
     }
 
-    public void broadcastAll(ServerMessage notification) {
+    public void broadcastAll(Notification notification) {
         broadcastAll(null, notification);
     }
 
