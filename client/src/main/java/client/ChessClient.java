@@ -214,26 +214,7 @@ public class ChessClient implements NotificationObserver{
                             "forfeit the game. You will not automatically leave the game.");
                     break;
                 case "highlight":
-                    String square = parts[1];
-                    var start = new ChessPosition(
-                            square.charAt(1) - '0',
-                            getNumber(Character.toLowerCase(square.charAt(0))));
-
-                    synchronized (consoleLock) {
-                        var moves = currentGame.game().validMoves(start);
-                        if (moves == null) {
-                            System.out.println("No piece on " + square + ".");
-                            break;
-                        }
-
-                        Set<ChessPosition> highlights = new HashSet<>();
-                        highlights.add(start);
-                        for (var move : moves) {
-                            highlights.add(move.getEndPosition());
-                        }
-
-                        renderBoard(currentGame, currentTeamColor, highlights);
-                    }
+                    highlight(parts);
                     break;
                 case "leave":
                     state = LOGGED_IN;
@@ -284,26 +265,7 @@ public class ChessClient implements NotificationObserver{
                     System.out.println("redraw - redraws the chess board (can help if board fails to update).");
                     break;
                 case "highlight":
-                    String square = parts[1];
-                    var start = new ChessPosition(
-                            square.charAt(1) - '0',
-                            getNumber(Character.toLowerCase(square.charAt(0))));
-
-                    synchronized (consoleLock) {
-                        var moves = currentGame.game().validMoves(start);
-                        if (moves == null) {
-                            System.out.println("No piece on " + square + ".");
-                            break;
-                        }
-
-                        Set<ChessPosition> highlights = new HashSet<>();
-                        highlights.add(start);
-                        for (var move : moves) {
-                            highlights.add(move.getEndPosition());
-                        }
-
-                        renderBoard(currentGame, currentTeamColor, highlights);
-                    }
+                    highlight(parts);
                     break;
                 case "leave":
                     state = LOGGED_IN;
@@ -324,6 +286,29 @@ public class ChessClient implements NotificationObserver{
             }
         } catch (Exception ex) {
             printException(ex);
+        }
+    }
+
+    private void highlight(String[] parts) {
+        String square = parts[1];
+        var start = new ChessPosition(
+                square.charAt(1) - '0',
+                getNumber(Character.toLowerCase(square.charAt(0))));
+
+        synchronized (consoleLock) {
+            var moves = currentGame.game().validMoves(start);
+            if (moves == null) {
+                System.out.println("No piece on " + square + ".");
+                return;
+            }
+
+            Set<ChessPosition> highlights = new HashSet<>();
+            highlights.add(start);
+            for (var move : moves) {
+                highlights.add(move.getEndPosition());
+            }
+
+            renderBoard(currentGame, currentTeamColor, highlights);
         }
     }
 

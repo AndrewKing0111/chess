@@ -124,10 +124,7 @@ public class DatabaseGameDAO implements GameDAO {
                 GameData game = new GameData(gameID, whiteUsername, blackUsername, gameName, chessGame);
                 switch (playerColor) {
                     case "WHITE":
-                        if (game.whiteUsername() != null) {
-                            if (game.whiteUsername().equals(username)) {
-                                break;
-                            }
+                        if (game.whiteUsername() != null || !game.whiteUsername().equals(username)) {
                             throw new DataAccessException("already taken");
                         }
                         preparedStatement = conn.prepareStatement("UPDATE games SET whiteUsername = ? WHERE gameID = ?");
@@ -136,10 +133,7 @@ public class DatabaseGameDAO implements GameDAO {
                         preparedStatement.executeUpdate();
                         return;
                     case "BLACK":
-                        if (game.blackUsername() != null) {
-                            if (game.blackUsername().equals(username)) {
-                                break;
-                            }
+                        if (game.blackUsername() != null || !game.blackUsername().equals(username)) {
                             throw new DataAccessException("already taken");
                         }
                         preparedStatement = conn.prepareStatement("UPDATE games SET blackUsername = ? WHERE gameID = ?");

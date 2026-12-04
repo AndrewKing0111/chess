@@ -43,10 +43,8 @@ public class WebSocketFacade extends Endpoint {
                     case NOTIFICATION -> notificationObserver.notify(
                             gson.fromJson(json, NotificationMessage.class));
 
-                    case LOAD_GAME -> {
-                        var loaded = gson.fromJson(json, LoadGameMessage.class);
-                        notificationObserver.loadGame(loaded.getGame());
-                    }
+                    case LOAD_GAME -> notificationObserver.loadGame(gson.fromJson(json,
+                            LoadGameMessage.class).getGame());
 
                     case ERROR -> notificationObserver.showError(
                             json.get("errorMessage").getAsString());
