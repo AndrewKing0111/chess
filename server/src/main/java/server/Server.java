@@ -8,6 +8,7 @@ import model.*;
 import service.Service;
 import server.websocket.ConnectionManager;
 import server.websocket.WebSocketHandler;
+import websocket.messages.Load_GameServerMessage;
 
 public class Server {
 
@@ -23,7 +24,7 @@ public class Server {
 
             httpHandler = Javalin.create(config -> config.staticFiles.add("public"))
                     .post("/ws", this::makeMove)
-                    .get("/ws", this::getGame)
+                    .get("/ws", this::loadGame)
                     .ws("/ws", ws -> {
                         ws.onConnect(webSocketHandler);
                         ws.onMessage(webSocketHandler);
@@ -53,8 +54,15 @@ public class Server {
 
     }
 
-    public void getGame(Context ctx) {
-
+    public void loadGame(Context ctx) {
+        var message = new Gson().fromJson(ctx.body(), Load_GameServerMessage.class);
+        try {
+            var game = service.getGame(message.getAuthToken(), message.getGameID());
+            ctx.status(200);
+            ctx.result(new Gson().toJson(game));
+        } catch (DataAccessException error) {
+            setCTXState(ctx, error);
+        }
     }
 
     public void clear(Context ctx) {
@@ -163,11 +171,17 @@ public class Server {
     }
 
     public int run(int desiredPort) {
+        httpHandler.start(desiredPort);
         javalin.start(desiredPort);
         return javalin.port();
     }
 
     public void stop() {
+        httpHandler.stop();
         javalin.stop();
+    }
+
+    public int port() {
+        return httpHandler.port();
     }
 }

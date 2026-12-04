@@ -52,6 +52,15 @@ public class WebSocketFacade extends Endpoint {
         }
     }
 
+    public void leaveChessServer(String visitorName) throws ResponseException {
+        try {
+            var action = new Action(Action.Type.EXIT, visitorName);
+            this.session.getBasicRemote().sendText(new Gson().toJson(action));
+        } catch (IOException ex) {
+            throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
+        }
+    }
+
     public void connect(UserGameCommand command) throws ResponseException {
         try {
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
