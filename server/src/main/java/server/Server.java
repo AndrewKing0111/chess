@@ -6,6 +6,8 @@ import io.javalin.*;
 import io.javalin.http.Context;
 import model.*;
 import service.Service;
+import websocket.messages.Load_GameServerMessage;
+import websocket.messages.ServerMessage;
 
 public class Server {
 
@@ -123,7 +125,17 @@ public class Server {
     }
 
     public void webSocketHandler(Context ctx) {
-        String authToken = ctx.header("authorization");
+        var serverMessage = new Gson().fromJson(ctx.body(), Load_GameServerMessage.class);
+        try {
+            switch (serverMessage.getServerMessageType()) {
+                case LOAD_GAME:
+                    serverMessage.setGame(service.getGame(serverMessage.getAuthToken(),  serverMessage.getGameID()));
+                    ctx.status(200);
+                    ctx.result(new Gson().toJson(serverMessage));
+            }
+        } catch (DataAccessException error) {
+            setCTXState(ctx, error);
+        }
     }
 
     public void setCTXState(Context ctx, DataAccessException error) {

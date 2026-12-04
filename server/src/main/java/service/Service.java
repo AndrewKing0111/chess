@@ -51,4 +51,15 @@ public class Service {
         auths.getAuth(joinRequest.authToken());
         games.joinGame(joinRequest, auths.getUsername(joinRequest.authToken()));
     }
+
+    public GameData getGame(String authToken, int desiredGameID) throws DataAccessException {
+        auths.getAuth(authToken);
+        var gameList = games.listGames(authToken);
+        for (var game : gameList.games()) {
+            if (game.gameID() == desiredGameID) {
+                return game;
+            }
+        }
+        return null;
+    }
 }
