@@ -158,14 +158,22 @@ public class DatabaseGameDAO implements GameDAO {
         }
     }
 
-    public void updateGame(GameData game) throws DataAccessException {
+    @Override
+    public void updateGame(GameData game, int gameID) throws DataAccessException {
         try (Connection conn = DatabaseManager.getConnection()) {
             var preparedStatement = conn.prepareStatement("UPDATE games SET GameData = ? WHERE gameID = ?");
-            preparedStatement.setString(1, new Gson().toJson(game));
-            preparedStatement.setInt(2, game.gameID());
+            preparedStatement.setString(1, new Gson().toJson(game.game()));
+            preparedStatement.setInt(2, gameID);
+            preparedStatement.executeUpdate();
         } catch (SQLException error) {
             throw new DataAccessException("the server experienced an internal error");
         }
+    }
+
+    @Override
+    public void leaveGame(String authToken, GameData game, int gameID, ChessGame.TeamColor teamColor)
+            throws DataAccessException {
+
     }
 
     @Override

@@ -46,4 +46,21 @@ public class ConnectionManager {
             }
         }
     }
+
+    public void sendTo(Connection recipient, ServerMessage message) {
+        var membership = members.get(recipient);
+
+        try {
+            if (recipient.isOpen()) {
+                recipient.send(message.toJson());
+                return;
+            }
+        } catch (IOException ex) {
+            // Clean up a failed connection the same way as a closed one.
+        }
+
+        if (membership != null) {
+            members.remove(recipient, membership);
+        }
+    }
 }

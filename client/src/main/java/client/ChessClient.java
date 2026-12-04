@@ -4,7 +4,6 @@ import chess.*;
 import client.websocket.NotificationObserver;
 import client.websocket.WebSocketFacade;
 import model.GameData;
-import model.GameListData;
 import websocket.messages.NotificationMessage;
 
 import java.io.IOException;
@@ -24,7 +23,8 @@ public class ChessClient implements NotificationObserver{
     private ChessGame.TeamColor currentTeamColor;
     private GameData currentGame;
     private ArrayList<String> authTokens = new ArrayList<>();
-    private NotificationObserver notificationObserver;
+    private final Object consoleLock = new Object();
+    private boolean promptVisible;
 
     public ChessClient() {
         try {
@@ -46,8 +46,16 @@ public class ChessClient implements NotificationObserver{
         System.out.printf("%s Welcome to 240 Chess! %s\nType 'help' in any screen for helo with available commands.\n",
                 WHITE_KING, BLACK_KING);
         while (true) {
-            System.out.printf("[%s] >>> ", state);
+            synchronized (consoleLock) {
+                renderPrompt();
+                promptVisible = true;
+            }
+
             userInput = scanner.nextLine();
+
+            synchronized (consoleLock) {
+                promptVisible = false;
+            }
             String[] userInputParts = userInput.split(" ");
 
             switch (state) {
@@ -184,14 +192,26 @@ public class ChessClient implements NotificationObserver{
                             "forfeit the game. You will not automatically leave the game.");
                     break;
                 case "highlight":
-                    var piecePosition = new ChessPosition(Character.getNumericValue(parts[1].charAt(1)), getNumber(parts[1].charAt(0)));
-                    Collection<ChessMove> validMoves = currentGame.game().validMoves(piecePosition);
-                    ArrayList<ChessPosition> spacesToHighlight = new ArrayList<>();
-                    for (var move : validMoves) {
-                        spacesToHighlight.add(new ChessPosition(move.getEndPosition().getRow(),
-                                9 - move.getEndPosition().getColumn()));
+                    String square = parts[1];
+                    var start = new ChessPosition(
+                            square.charAt(1) - '0',
+                            getNumber(Character.toLowerCase(square.charAt(0))));
+
+                    synchronized (consoleLock) {
+                        var moves = currentGame.game().validMoves(start);
+                        if (moves == null) {
+                            System.out.println("No piece on " + square + ".");
+                            break;
+                        }
+
+                        Set<ChessPosition> highlights = new HashSet<>();
+                        highlights.add(start);
+                        for (var move : moves) {
+                            highlights.add(move.getEndPosition());
+                        }
+
+                        renderBoard(currentGame, currentTeamColor, highlights);
                     }
-                    renderBoard(currentGame, currentTeamColor, spacesToHighlight);
                     break;
                 case "leave":
                     state = LOGGED_IN;
@@ -205,10 +225,15 @@ public class ChessClient implements NotificationObserver{
                             new ChessPosition(Integer.parseInt(loc1[1]), getNumber(loc1[0].charAt(0))),
                             new ChessPosition(Integer.parseInt(loc2[1]), getNumber(loc2[0].charAt(0))),
                             null);
-                    ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move, currentTeamColor);
+                    ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move);
                     break;
                 case "redraw":
-                    renderBoard(currentGame, currentTeamColor, null);
+                    var gameList = serverFacade.listGames(authTokens.getFirst());
+                    for (var game : gameList.games()) {
+                        if (game.gameID() == currentGame.gameID()) {
+                            renderBoard(currentGame, currentTeamColor, null);
+                        }
+                    }
                     break;
                 case "resign":
                     System.out.println("Are you sure you want to forfeit the game? (y/n)");
@@ -255,7 +280,7 @@ public class ChessClient implements NotificationObserver{
             int row = (teamColor == WHITE) ? 9 - displayRow : displayRow;
             StringBuilder sb = new StringBuilder();
             for (int displayCol = 0; displayCol < 10; displayCol++) {
-                int col = (teamColor == WHITE) ? 9 - displayCol : displayCol;
+                int col = (teamColor == WHITE) ? displayCol : 9 - displayCol;
                 String bgColor = ((row + col) % 2 == 0)
                         ? SET_BG_COLOR_WHITE
                         : SET_BG_COLOR_BLACK;
@@ -350,33 +375,63 @@ public class ChessClient implements NotificationObserver{
 
     }
 
+    private void printServerUpdate(Runnable printUpdate) {
+        synchronized (consoleLock) {
+            if (promptVisible) {
+                System.out.print("\r" + ERASE_LINE);
+            }
+
+            printUpdate.run();
+
+            if (promptVisible) {
+                renderPrompt();
+            }
+        }
+    }
+
     @Override
     public void notify(NotificationMessage notification) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(SET_TEXT_COLOR_YELLOW)
-                .append("\n[Notification] >>> ")
-                .append(notification.getMessage())
-                .append(RESET_TEXT_COLOR)
-                .append("\n");
-        System.out.print(sb);
-        System.out.printf("[%s] >>> ", state);
+        printServerUpdate(() -> {
+            StringBuilder sb = new StringBuilder();
+            sb.append(SET_TEXT_COLOR_YELLOW)
+                    .append("\n[Notification] >>> ")
+                    .append(notification.getMessage())
+                    .append(RESET_TEXT_COLOR)
+                    .append("\n");
+            System.out.print(sb);
+        });
     }
 
     @Override
     public void loadGame(GameData game) {
-        currentGame = game;
-        renderBoard(currentGame, currentTeamColor, null);
+        printServerUpdate(() -> {
+            currentGame = game;
+            renderBoard(game, currentTeamColor, null);
+        });
     }
 
     @Override
     public void showError(String errorMessage) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(SET_TEXT_COLOR_RED)
-                .append("\n[Error] >>> ")
-                .append(errorMessage)
-                .append(RESET_TEXT_COLOR)
-                .append("\n");
-        System.out.print(sb);
-        System.out.printf("[%s] >>> ", state);
+        printServerUpdate(() -> {
+            StringBuilder sb = new StringBuilder();
+            sb.append(SET_TEXT_COLOR_RED)
+                    .append("\n[Error] >>> ")
+                    .append(errorMessage)
+                    .append(RESET_TEXT_COLOR)
+                    .append("\n");
+            System.out.print(sb);
+        });
+    }
+
+    public void renderPrompt() {
+        if (state == IN_GAME) {
+            if (currentGame.game().getTeamTurn() == WHITE) {
+                System.out.printf("[%s] (WHITE's turn) >>> ", state);
+            } else {
+                System.out.printf("[%s] (BLACK's turn) >>> ", state);
+            }
+        } else {
+            System.out.printf("[%s] >>> ", state);
+        }
     }
 }

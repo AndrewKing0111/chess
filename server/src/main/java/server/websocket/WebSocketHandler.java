@@ -1,5 +1,7 @@
 package server.websocket;
 
+import chess.ChessGame;
+import chess.ChessPosition;
 import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.DataAccessException;
@@ -9,13 +11,15 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsConnectHandler;
 import io.javalin.websocket.WsMessageContext;
 import io.javalin.websocket.WsMessageHandler;
-import model.GameData;
 import service.Service;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
+
+import static chess.ChessGame.TeamColor.*;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
@@ -34,13 +38,16 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     @Override
-    public void handleMessage(WsMessageContext ctx) {
+    public void handleMessage(WsMessageContext ctx) throws DataAccessException {
         var connection = new SessionConnection(ctx.session);
         try {
             var command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
             switch (command.getCommandType()) {
                 case CONNECT:
                     connect(connection, command);
+                    var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME,
+                            service.getGame(command.getAuthToken(), command.getGameID()), command.getAuthToken());
+                    connections.sendTo(connection, loadGame);
                     break;
                 case MAKE_MOVE:
                     var moveCommand = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
@@ -53,7 +60,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     resign(connection, command);
             }
         } catch (Exception ex) {
-            //
+            throw new DataAccessException("the server experienced an internal error");
         }
     }
 
@@ -72,9 +79,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         String username = service.getUsername(authToken);
         String role = "an observer";
         if (username.equals(gameData.whiteUsername())) {
-            role = "White";
+            role = "WHITE";
         } else if (username.equals(gameData.blackUsername())) {
-            role = "Black";
+            role = "BLACK";
         }
 
         connections.add(connection, gameID, username);
@@ -97,27 +104,64 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             throw new DataAccessException("Game not found");
         }
 
+        String username = service.getUsername(authToken);
         try {
-            if (gameData.game().getTeamTurn() == command.getTeamColor()) {
+            ChessGame.TeamColor currentTurn = gameData.game().getTeamTurn();
+            if ((currentTurn == WHITE && gameData.whiteUsername().equals(username)) ||
+                    (currentTurn == BLACK && gameData.blackUsername().equals(username))){
+                ChessPosition start = command.getMove().getStartPosition();
+                char startLetter = getLetter(start.getColumn());
+                ChessPosition end = command.getMove().getEndPosition();
+                char endLetter = getLetter(end.getColumn());
+
+                var startPiece = gameData.game().getBoard().getPiece(start);
+                if (startPiece == null) {
+                    connections.sendTo(connection, new ErrorMessage(
+                            "Error: No piece on " + startLetter + start.getRow() + "."));
+                    return;
+                }
+                if (startPiece.getTeamColor() != currentTurn) {
+                    var error = new ErrorMessage("You tried to move an opponent's piece.");
+                    connections.sendTo(connection, error);
+                    return;
+                }
+                var pieceType = startPiece.getPieceType();
+                var moveNotification = new NotificationMessage(
+                        ServerMessage.ServerMessageType.NOTIFICATION,
+                        username + " moved " +
+                                pieceType + " from " + startLetter + start.getRow() + " to " +
+                                endLetter + end.getRow() + ",");
+                connections.broadcastToGame(gameID, connection, moveNotification);
+
+                var capturedPiece = gameData.game().getBoard().getPiece(end);
+                if (capturedPiece != null) {
+                    String opponentUsername = currentTurn == WHITE
+                            ? gameData.blackUsername()
+                            : gameData.whiteUsername();
+
+                    var pieceTakenNotification = new NotificationMessage(
+                            ServerMessage.ServerMessageType.NOTIFICATION,
+                            username + "'s " + pieceType + " took "
+                                    + opponentUsername + "'s " + capturedPiece.getPieceType());
+                    connections.broadcastToGame(gameID, null, pieceTakenNotification);
+                }
+
                 gameData.game().makeMove(command.getMove());
                 service.updateGame(authToken, gameData);
 
-                String username = service.getUsername(authToken);
-                var notification = new NotificationMessage(
-                        ServerMessage.ServerMessageType.NOTIFICATION,
-                        username + " moved " +
-                                gameData.game().getBoard().getPiece(command.getMove().getStartPosition()).getPieceType() +
-                                " from " + command.getMove().getStartPosition() + " to " + command.getMove().getEndPosition() +
-                                ",");
-                connections.broadcastToGame(gameID, connection, notification);
-
                 var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME, gameData, authToken);
                 connections.broadcastToGame(gameID, null, loadGame);
+            } else {
+                var error = new ErrorMessage("Not your turn.");
+                connections.sendTo(connection, error);
             }
-            throw new DataAccessException("not your turn");
         } catch (InvalidMoveException ex) {
             throw new DataAccessException("illegal move");
         }
+    }
+
+    private char getLetter(int n) {
+        return (char)(n - 1 + 'a');
     }
 
     private void leave(Connection connection) {

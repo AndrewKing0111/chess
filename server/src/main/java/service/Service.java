@@ -1,5 +1,6 @@
 package service;
 
+import chess.ChessGame;
 import dataaccess.*;
 import model.*;
 
@@ -69,6 +70,11 @@ public class Service {
 
     public void updateGame(String authToken, GameData game) throws DataAccessException {
         auths.checkAuth(authToken);
-        games.updateGame(game);
+        games.updateGame(game, game.gameID());
+    }
+
+    public void leaveGame(String authToken, GameData game, ChessGame.TeamColor teamColor) throws DataAccessException {
+        auths.checkAuth(authToken);
+        games.leaveGame(authToken, game, game.gameID(), teamColor);
     }
 }

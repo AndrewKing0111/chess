@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 
+import static chess.ChessGame.TeamColor.*;
+
 public class MemoryGameDAO implements GameDAO {
     private Map<Integer, GameData> gameList = new HashMap<>();
     private int counter = 1;
@@ -79,7 +81,32 @@ public class MemoryGameDAO implements GameDAO {
     }
 
     @Override
-    public void updateGame(GameData game) throws DataAccessException {
-        return;
+    public void updateGame(GameData game, int gameID) throws DataAccessException {
+        int count = 1;
+        for (var gameData : gameList.values()) {
+            if (count++ == gameID) {
+                gameData = game;
+            }
+        }
+    }
+
+    @Override
+    public void leaveGame(String authToken, GameData game, int gameID, ChessGame.TeamColor teamColor) throws DataAccessException {
+        int count = 1;
+        for (var gameData : gameList.values()) {
+            if (count++ == gameID) {
+                if (teamColor == WHITE) {
+                    counter--;
+                    createGame(new RequestCreateGame(authToken, game.gameName(), "none", game.blackUsername()));
+                    return;
+                }
+            } else {
+                if (teamColor == WHITE) {
+                    counter--;
+                    createGame(new RequestCreateGame(authToken, game.gameName(), game.whiteUsername(), "none"));
+                    return;
+                }
+            }
+        }
     }
 }
