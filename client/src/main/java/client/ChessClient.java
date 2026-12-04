@@ -232,12 +232,7 @@ public class ChessClient implements NotificationObserver{
                     ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move);
                     break;
                 case "redraw":
-                    var gameList = serverFacade.listGames(authTokens.getFirst());
-                    for (var game : gameList.games()) {
-                        if (game.gameID() == currentGame.gameID()) {
-                            renderBoard(currentGame, currentTeamColor, null);
-                        }
-                    }
+                    redraw();
                     break;
                 case "resign":
                     System.out.print("Are you sure you want to forfeit the game? (y/n) ");
@@ -274,12 +269,7 @@ public class ChessClient implements NotificationObserver{
                     observing = false;
                     break;
                 case "redraw":
-                    var gameList = serverFacade.listGames(authTokens.getFirst());
-                    for (var game : gameList.games()) {
-                        if (game.gameID() == currentGame.gameID()) {
-                            renderBoard(currentGame, currentTeamColor, null);
-                        }
-                    }
+                    redraw();
                     break;
                 default:
                     System.out.println("Invalid input. Please try again.");
@@ -309,6 +299,19 @@ public class ChessClient implements NotificationObserver{
             }
 
             renderBoard(currentGame, currentTeamColor, highlights);
+        }
+    }
+
+    private void redraw() {
+        try {
+            var gameList = serverFacade.listGames(authTokens.getFirst());
+            for (var game : gameList.games()) {
+                if (game.gameID() == currentGame.gameID()) {
+                    renderBoard(currentGame, currentTeamColor, null);
+                }
+            }
+        } catch (ResponseException ex) {
+            printException(ex);
         }
     }
 
