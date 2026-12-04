@@ -98,7 +98,7 @@ public class DatabaseAuthDAOTest {
         AuthData auth = createValidAuth();
         AuthData returnedAuth = null;
         try {
-            returnedAuth = databaseAuthDAO.getAuth(auth.authToken());
+            returnedAuth = databaseAuthDAO.checkAuth(auth.authToken());
         } catch (DataAccessException error) {
             fail();
         }
@@ -108,7 +108,7 @@ public class DatabaseAuthDAOTest {
     @Test
     void getAuthInvalidAuthToken() {
         try {
-            databaseAuthDAO.getAuth("gibberish");
+            databaseAuthDAO.checkAuth("gibberish");
             fail();
         } catch (DataAccessException error) {
             assertEquals("unauthorized", error.getMessage());
@@ -118,7 +118,7 @@ public class DatabaseAuthDAOTest {
     @Test
     void getAuthNullAuthToken() {
         try {
-            databaseAuthDAO.getAuth(null);
+            databaseAuthDAO.checkAuth(null);
             fail();
         } catch (DataAccessException error) {
             assertEquals("bad request", error.getMessage());

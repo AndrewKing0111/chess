@@ -46,7 +46,7 @@ public class MemoryAuthDAO implements AuthDAO {
         }
     }
 
-    public AuthData getAuth(String authToken) throws DataAccessException {
+    public AuthData checkAuth(String authToken) throws DataAccessException {
         if (authToken == null) {
             throw new DataAccessException("bad request");
         }

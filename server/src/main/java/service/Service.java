@@ -38,22 +38,22 @@ public class Service {
     }
 
     public int createGame(RequestCreateGame gameRequest) throws DataAccessException {
-        auths.getAuth(gameRequest.authToken());
+        auths.checkAuth(gameRequest.authToken());
         return games.createGame(gameRequest);
     }
 
     public GameListData listGames(String authToken) throws DataAccessException {
-        auths.getAuth(authToken);
+        auths.checkAuth(authToken);
         return games.listGames(authToken);
     }
 
     public void joinGame(RequestJoinGame joinRequest) throws DataAccessException {
-        auths.getAuth(joinRequest.authToken());
+        auths.checkAuth(joinRequest.authToken());
         games.joinGame(joinRequest, auths.getUsername(joinRequest.authToken()));
     }
 
     public GameData getGame(String authToken, int desiredGameID) throws DataAccessException {
-        auths.getAuth(authToken);
+        auths.checkAuth(authToken);
         var gameList = games.listGames(authToken);
         for (var game : gameList.games()) {
             if (game.gameID() == desiredGameID) {

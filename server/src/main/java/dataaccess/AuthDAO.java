@@ -7,7 +7,7 @@ public interface AuthDAO {
 
     void logoutUser(String authToken) throws DataAccessException;
 
-    AuthData getAuth(String authToken) throws DataAccessException;
+    AuthData checkAuth(String authToken) throws DataAccessException;
 
     String getUsername(String authToken) throws DataAccessException;
 
