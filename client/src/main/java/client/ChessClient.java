@@ -130,8 +130,7 @@ public class ChessClient {
 
                     state = IN_GAME;
                     currentGame = gameData;
-                    ws.connect(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authTokens.getFirst(),
-                            gameData.gameID()));
+                    ws.connect(authTokens.getFirst(), gameData.gameID());
 
                     break;
                 case "list":
