@@ -183,7 +183,7 @@ public class ChessClient implements NotificationObserver{
                             "forfeit the game. You will not automatically leave the game.");
                     break;
                 case "highlight":
-                    var piecePosition = new ChessPosition(Integer.parseInt(parts[2]), getNumber(parts[1].charAt(0)));
+                    var piecePosition = new ChessPosition(Character.getNumericValue(parts[1].charAt(1)), getNumber(parts[1].charAt(0)));
                     Collection<ChessMove> validMoves = currentGame.game().validMoves(piecePosition);
                     ArrayList<ChessPosition> spacesToHighlight = new ArrayList<>();
                     for (var move : validMoves) {
@@ -204,6 +204,7 @@ public class ChessClient implements NotificationObserver{
                             new ChessPosition(Integer.parseInt(loc1[1]), getNumber(loc1[0].charAt(0))),
                             new ChessPosition(Integer.parseInt(loc2[1]), getNumber(loc2[0].charAt(0))),
                             null);
+                    ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move);
                     break;
                 case "redraw":
                     renderBoard(currentGame, currentTeamColor, null);

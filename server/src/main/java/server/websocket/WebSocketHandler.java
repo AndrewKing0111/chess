@@ -1,5 +1,6 @@
 package server.websocket;
 
+import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.DataAccessException;
 import io.javalin.websocket.WsCloseContext;
@@ -8,6 +9,7 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsConnectHandler;
 import io.javalin.websocket.WsMessageContext;
 import io.javalin.websocket.WsMessageHandler;
+import model.GameData;
 import service.Service;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
@@ -40,12 +42,14 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     connect(connection, command);
                     break;
                 case MAKE_MOVE:
-                    command = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
-                    makeMove(connection, (MakeMoveCommand) command);
+                    var moveCommand = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
+                    makeMove(connection, moveCommand);
                     break;
                 case LEAVE:
                     leave(connection);
                     break;
+                case RESIGN:
+                    resign(connection, command);
             }
         } catch (Exception ex) {
             //
@@ -59,16 +63,16 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
 
         String authToken = command.getAuthToken();
-        var game = service.getGame(authToken, gameID);
-        if (game == null) {
+        var gameData = service.getGame(authToken, gameID);
+        if (gameData == null) {
             throw new DataAccessException("Game not found");
         }
 
         String username = service.getUsername(authToken);
         String role = "an observer";
-        if (username.equals(game.whiteUsername())) {
+        if (username.equals(gameData.whiteUsername())) {
             role = "White";
-        } else if (username.equals(game.blackUsername())) {
+        } else if (username.equals(gameData.blackUsername())) {
             role = "Black";
         }
 
@@ -80,14 +84,32 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections.broadcastToGame(gameID, connection, notification);
     }
 
-    private void makeMove(SessionConnection connection, MakeMoveCommand command) {
+    private void makeMove(SessionConnection connection, MakeMoveCommand command) throws DataAccessException {
+        Integer gameID = command.getGameID();
+        if (gameID == null) {
+            throw new DataAccessException("Missing game ID");
+        }
 
-    }
+        String authToken = command.getAuthToken();
+        var gameData = service.getGame(authToken, gameID);
+        if (gameData == null) {
+            throw new DataAccessException("Game not found");
+        }
 
-    @Override
-    public void handleClose(WsCloseContext ctx) {
-        System.out.println("Websocket closed");
-        leave(new SessionConnection(ctx.session));
+        String username = service.getUsername(authToken);
+        var notification = new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION,
+                username + " moved " +
+                        gameData.game().getBoard().getPiece(command.getMove().getStartPosition()).getPieceType() +
+                        " from " + command.getMove().getStartPosition() + " to " + command.getMove().getEndPosition() +
+                        ",");
+
+        try {
+            gameData.game().makeMove(command.getMove());
+            connections.broadcastToGame(gameID, connection, notification);
+        } catch (InvalidMoveException ex) {
+            throw new DataAccessException("illegal move");
+        }
     }
 
     private void leave(Connection connection) {
@@ -98,5 +120,15 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var message = String.format("%s left the game.", membership.username());
         var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcastToGame(membership.gameID(), connection, notification);
+    }
+
+    private void resign(Connection connection, UserGameCommand command) {
+
+    }
+
+    @Override
+    public void handleClose(WsCloseContext ctx) {
+        System.out.println("Websocket closed");
+        leave(new SessionConnection(ctx.session));
     }
 }
