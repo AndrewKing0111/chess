@@ -16,13 +16,13 @@ import static chess.ChessGame.TeamColor.*;
 import static client.State.*;
 import static ui.EscapeSequences.*;
 
-public class ChessClient implements NotificationObserver{
+public class ChessClient implements NotificationObserver {
     private final ServerFacade serverFacade;
     private State state = LOGGED_OUT;
-    private WebSocketFacade ws;
+    private final WebSocketFacade ws;
     private ChessGame.TeamColor currentTeamColor;
     private GameData currentGame;
-    private ArrayList<String> authTokens = new ArrayList<>();
+    private String authToken;
     private final Object consoleLock = new Object();
     private boolean promptVisible;
     private boolean observing = false;
@@ -94,16 +94,16 @@ public class ChessClient implements NotificationObserver{
                     System.out.println("register <USERNAME> <PASSWORD> <EMAIL> - to create an account");
                     break;
                 case "login":
-                    var result = serverFacade.loginUser(parts[1], parts[2]);
-                    authTokens.add(result.authToken());
+                    var loginResult = serverFacade.loginUser(parts[1], parts[2]);
+                    authToken = loginResult.authToken();
                     state = LOGGED_IN;
-                    System.out.printf("Logged in as %s\n", result.username());
+                    System.out.printf("Logged in as %s\n", loginResult.username());
                     break;
                 case "register":
-                    result = serverFacade.registerUser(parts[1], parts[2], parts[3]);
-                    authTokens.add(result.authToken());
+                    var registerResult = serverFacade.registerUser(parts[1], parts[2], parts[3]);
+                    authToken = registerResult.authToken();
                     state = LOGGED_IN;
-                    System.out.printf("Logged in as %s\n", result.username());
+                    System.out.printf("Logged in as %s\n", registerResult.username());
                     break;
                 case "quit":
                     System.out.println("Thanks for playing!");
@@ -123,7 +123,7 @@ public class ChessClient implements NotificationObserver{
                     serverFacade.clear();
                     break;
                 case "create":
-                    serverFacade.createGame(parts[1], authTokens.getFirst());
+                    serverFacade.createGame(parts[1], authToken);
                     break;
                 case "help":
                     System.out.println("create <NAME> - a game");
@@ -142,7 +142,7 @@ public class ChessClient implements NotificationObserver{
                         throw new ResponseException(ResponseException.Code.ClientError, "Game not found!");
                     }
 
-                    serverFacade.joinGame(parts[1], String.valueOf(gameData.gameID()), authTokens.getFirst());
+                    serverFacade.joinGame(parts[1], String.valueOf(gameData.gameID()), authToken);
 
                     if (parts[1].equals("WHITE")) {
                         currentTeamColor = WHITE;
@@ -152,7 +152,7 @@ public class ChessClient implements NotificationObserver{
 
                     state = IN_GAME;
                     currentGame = gameData;
-                    ws.connect(authTokens.getFirst(), gameData.gameID());
+                    ws.connect(authToken, gameData.gameID());
 
                     break;
                 case "list":
@@ -170,7 +170,7 @@ public class ChessClient implements NotificationObserver{
                     }
                     break;
                 case "logout":
-                    serverFacade.logoutUser(authTokens.getLast());
+                    serverFacade.logoutUser(authToken);
                     state = LOGGED_OUT;
                     break;
                 case "observe":
@@ -184,7 +184,7 @@ public class ChessClient implements NotificationObserver{
                     currentTeamColor = WHITE;  // Board perspective
                     currentGame = watchedGame;
                     state = IN_GAME;
-                    ws.connect(authTokens.getFirst(), watchedGame.gameID());
+                    ws.connect(authToken, watchedGame.gameID());
                     break;
                 case "quit":
                     System.out.println("Thanks for playing!");
@@ -218,7 +218,7 @@ public class ChessClient implements NotificationObserver{
                     break;
                 case "leave":
                     state = LOGGED_IN;
-                    ws.leave(authTokens.getFirst(), currentGame.gameID(), currentTeamColor, observing);
+                    ws.leave(authToken, currentGame.gameID(), currentTeamColor, observing);
                     currentGame = null;
                     observing = false;
                     break;
@@ -229,7 +229,7 @@ public class ChessClient implements NotificationObserver{
                             new ChessPosition(Integer.parseInt(loc1[1]), getNumber(loc1[0].charAt(0))),
                             new ChessPosition(Integer.parseInt(loc2[1]), getNumber(loc2[0].charAt(0))),
                             null);
-                    ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move);
+                    ws.makeMove(authToken, currentGame.gameID(), move);
                     break;
                 case "redraw":
                     redraw();
@@ -238,7 +238,7 @@ public class ChessClient implements NotificationObserver{
                     System.out.print("Are you sure you want to forfeit the game? (y/n) ");
                     Scanner scanner = new Scanner(System.in);
                     if (scanner.nextLine().trim().equalsIgnoreCase("y")) {
-                        ws.resign(authTokens.getFirst(), currentGame.gameID(), observing);
+                        ws.resign(authToken, currentGame.gameID(), observing);
                     }
                     break;
                 default:
@@ -264,7 +264,7 @@ public class ChessClient implements NotificationObserver{
                     break;
                 case "leave":
                     state = LOGGED_IN;
-                    ws.leave(authTokens.getFirst(), currentGame.gameID(), currentTeamColor, observing);
+                    ws.leave(authToken, currentGame.gameID(), currentTeamColor, observing);
                     currentGame = null;
                     observing = false;
                     break;
@@ -304,7 +304,7 @@ public class ChessClient implements NotificationObserver{
 
     private void redraw() {
         try {
-            var gameList = serverFacade.listGames(authTokens.getFirst());
+            var gameList = serverFacade.listGames(authToken);
             for (var game : gameList.games()) {
                 if (game.gameID() == currentGame.gameID()) {
                     renderBoard(currentGame, currentTeamColor, null);
@@ -316,7 +316,7 @@ public class ChessClient implements NotificationObserver{
     }
 
     private HashSet<GameData> getGameList() throws ResponseException {
-        return serverFacade.listGames(authTokens.getFirst()).games();
+        return serverFacade.listGames(authToken).games();
     }
 
     private GameData getGame(int gameID) throws ResponseException {
@@ -356,7 +356,7 @@ public class ChessClient implements NotificationObserver{
                 // If no piece, add a blank square
                 if (spacesToHighlight != null) {
                     if (spacesToHighlight.contains(new ChessPosition(row, col))) {
-                        sb.append(((row + col) % 2 == 0) ? SET_BG_COLOR_LIGHT_GREEN:SET_BG_COLOR_DARK_GREEN);
+                        sb.append(((row + col) % 2 == 0) ? SET_BG_COLOR_LIGHT_GREEN : SET_BG_COLOR_DARK_GREEN);
                     } else {
                         sb.append(bgColor);
                     }
