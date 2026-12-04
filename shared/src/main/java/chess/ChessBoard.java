@@ -58,7 +58,7 @@ public class ChessBoard {
      */
     public void resetBoard() {
         board = new ChessPiece[8][8];
-        ArrayList<ChessPiece.PieceType> pieces = new ArrayList<>(List.of(ROOK, KNIGHT, BISHOP, KING, QUEEN, BISHOP, KNIGHT, ROOK));
+        ArrayList<ChessPiece.PieceType> pieces = new ArrayList<>(List.of(ROOK, KNIGHT, BISHOP, QUEEN, KING, BISHOP, KNIGHT, ROOK));
         for (int col = 1; col <= 8; col++) {
             addPiece(new ChessPosition(1, col), new ChessPiece(WHITE, pieces.get(col - 1)));
         }

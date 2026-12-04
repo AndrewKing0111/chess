@@ -47,9 +47,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             switch (command.getCommandType()) {
                 case CONNECT:
                     connect(connection, command);
-                    var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME,
-                            service.getGame(command.getAuthToken(), command.getGameID()));
-                    connections.sendTo(connection, loadGame);
+                    connections.sendTo(connection, new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME,
+                            service.getGame(command.getAuthToken(), command.getGameID())));
                     break;
                 case MAKE_MOVE:
                     var moveCommand = new Gson().fromJson(ctx.message(), MakeMoveCommand.class);
@@ -77,13 +76,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         try {
             gameData = service.getGame(authToken, gameID);
             if (gameData == null) {
-                var gameNotFoundError = new ErrorMessage("Game not found.");
-                connections.sendTo(connection, gameNotFoundError);
+                connections.sendTo(connection, new ErrorMessage("Game not found."));
                 return;
             }
         } catch (DataAccessException ex) {
-            var gameNotFoundError = new ErrorMessage("Bad authorization.");
-            connections.sendTo(connection, gameNotFoundError);
+            connections.sendTo(connection, new ErrorMessage("Bad authorization."));
             return;
         }
 
@@ -96,11 +93,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
 
         connections.add(connection, gameID, username);
-
-        var notification = new NotificationMessage(
+        connections.broadcastToGame(gameID, connection, new NotificationMessage(
                 ServerMessage.ServerMessageType.NOTIFICATION,
-                username + " joined the game as " + role + ".");
-        connections.broadcastToGame(gameID, connection, notification);
+                username + " joined the game as " + role + "."));
     }
 
     private void makeMove(SessionConnection connection, MakeMoveCommand command) throws DataAccessException {
@@ -111,13 +106,15 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         try {
             gameData = service.getGame(authToken, gameID);
             if (gameData == null) {
-                var gameNotFoundError = new ErrorMessage("Game not found.");
-                connections.sendTo(connection, gameNotFoundError);
+                connections.sendTo(connection, new ErrorMessage("Game not found."));
+                return;
+            }
+            if (gameData.game().isGameOver()) {
+                connections.sendTo(connection, new ErrorMessage("Error: The game is over."));
                 return;
             }
         } catch (DataAccessException ex) {
-            var gameNotFoundError = new ErrorMessage("Bad authorization.");
-            connections.sendTo(connection, gameNotFoundError);
+            connections.sendTo(connection, new ErrorMessage("Bad authorization."));
             return;
         }
 
@@ -138,20 +135,16 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     return;
                 }
                 if (startPiece.getTeamColor() != currentTurn) {
-                    var error = new ErrorMessage("You tried to move an opponent's piece.");
-                    connections.sendTo(connection, error);
+                    connections.sendTo(connection, new ErrorMessage("You tried to move an opponent's piece."));
                     return;
                 }
                 var pieceType = startPiece.getPieceType();
                 var capturedPiece = gameData.game().getBoard().getPiece(end);
                 try {
                     gameData.game().makeMove(command.getMove());
-                    var moveNotification = new NotificationMessage(
-                            ServerMessage.ServerMessageType.NOTIFICATION,
-                            username + " moved " +
-                                    pieceType + " from " + startLetter + start.getRow() + " to " +
-                                    endLetter + end.getRow() + ",");
-                    connections.broadcastToGame(gameID, connection, moveNotification);
+                    connections.broadcastToGame(gameID, connection, new NotificationMessage(
+                            ServerMessage.ServerMessageType.NOTIFICATION, username + " moved " + pieceType +
+                            " from " + startLetter + start.getRow() + " to " + endLetter + end.getRow() + ","));
 
 
                     if (capturedPiece != null) {
@@ -159,27 +152,22 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                                 ? gameData.blackUsername()
                                 : gameData.whiteUsername();
 
-                        var pieceTakenNotification = new NotificationMessage(
+                        connections.broadcastToGame(gameID, null, new NotificationMessage(
                                 ServerMessage.ServerMessageType.NOTIFICATION,
-                                username + "'s " + pieceType + " took "
-                                        + opponentUsername + "'s " + capturedPiece.getPieceType());
-                        connections.broadcastToGame(gameID, null, pieceTakenNotification);
+                                username + "'s " + pieceType + " took " + opponentUsername + "'s " +
+                                        capturedPiece.getPieceType()));
                     }
                     service.updateGame(authToken, gameData);
                 } catch (DataAccessException ex) {
-                    var gameNotFoundError = new ErrorMessage("Invalid move.");
-                    connections.sendTo(connection, gameNotFoundError);
+                    connections.sendTo(connection, new ErrorMessage("Invalid move."));
                 }
 
-                var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME, gameData);
-                connections.broadcastToGame(gameID, null, loadGame);
+                connections.broadcastToGame(gameID, null, new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME, gameData));
             } else {
-                var error = new ErrorMessage("Not your turn.");
-                connections.sendTo(connection, error);
+                connections.sendTo(connection, new ErrorMessage("Not your turn."));
             }
         } catch (InvalidMoveException ex) {
-            var gameNotFoundError = new ErrorMessage("Invalid move.");
-            connections.sendTo(connection, gameNotFoundError);
+            connections.sendTo(connection, new ErrorMessage("Invalid move."));
         }
     }
 
@@ -217,9 +205,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             return;
         }
 
-        var notification = new NotificationMessage(
-                ServerMessage.ServerMessageType.NOTIFICATION,
-                membership.username() + suffix);
-        connections.broadcastToGame(membership.gameID(), connection, notification);
+        connections.broadcastToGame(membership.gameID(), connection, new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION, membership.username() + suffix));
     }
 }

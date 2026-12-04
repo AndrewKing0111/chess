@@ -19,6 +19,7 @@ public class ChessGame {
     private TeamColor turn = WHITE;
     private ChessPosition whiteKingPos;
     private ChessPosition blackKingPos;
+    private boolean gameOver;
 
     public ChessGame() {
         gameBoard.resetBoard();
@@ -206,6 +207,14 @@ public class ChessGame {
         }
 
         return true;
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    public void endGame() {
+        gameOver = true;
     }
 
     /**
