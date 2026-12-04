@@ -43,7 +43,8 @@ public class ChessClient {
         var scanner = new Scanner(System.in);
         String userInput;
 
-        System.out.printf("%s Welcome to 240 Chess! %s\nType 'help' in any screen for helo with available commands.\n", WHITE_KING, BLACK_KING);
+        System.out.printf("%s Welcome to 240 Chess! %s\nType 'help' in any screen for helo with available commands.\n",
+                WHITE_KING, BLACK_KING);
         while (true) {
             System.out.printf("[%s] >>> ", state);
             userInput = scanner.nextLine();
@@ -127,7 +128,8 @@ public class ChessClient {
 
                     state = IN_GAME;
                     currentGame = gameData;
-                    ws.connect(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authTokens.getFirst(), gameData.gameID()));
+                    ws.connect(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authTokens.getFirst(),
+                            gameData.gameID()));
 
                     break;
                 case "list":
@@ -188,7 +190,8 @@ public class ChessClient {
                     Collection<ChessMove> validMoves = currentGame.game().validMoves(piecePosition);
                     ArrayList<ChessPosition> spacesToHighlight = new ArrayList<>();
                     for (var move : validMoves) {
-                        spacesToHighlight.add(new ChessPosition(move.getEndPosition().getRow(), 9 - move.getEndPosition().getColumn()));
+                        spacesToHighlight.add(new ChessPosition(move.getEndPosition().getRow(),
+                                9 - move.getEndPosition().getColumn()));
                     }
                     renderBoard(currentGame, currentTeamColor, spacesToHighlight);
                     break;
@@ -242,7 +245,8 @@ public class ChessClient {
         return null;
     }
 
-    private void renderBoard(GameData gameData, ChessGame.TeamColor teamColor, Collection<ChessPosition> spacesToHighlight) {
+    private void renderBoard(GameData gameData, ChessGame.TeamColor teamColor,
+                             Collection<ChessPosition> spacesToHighlight) {
         ChessBoard board = gameData.game().getBoard();
         // First row
         printFirstAndLastRow(teamColor);
