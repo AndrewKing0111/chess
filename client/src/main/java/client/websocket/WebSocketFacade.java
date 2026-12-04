@@ -8,7 +8,7 @@ import jakarta.websocket.*;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 
-import javax.management.Notification;
+import websocket.messages.NotificationMessage;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -30,7 +30,7 @@ public class WebSocketFacade extends Endpoint {
 
             // Set incoming message handler
             this.session.addMessageHandler(String.class, message -> {
-                Notification notification = new Gson().fromJson(message, Notification.class);
+                NotificationMessage notification = new Gson().fromJson(message, NotificationMessage.class);
                 notificationObserver.notify(notification);
             });
         } catch (DeploymentException | IOException | URISyntaxException ex) {
@@ -47,7 +47,7 @@ public class WebSocketFacade extends Endpoint {
         try {
             var command = new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
-        } catch (IOException ex) {
+        } catch (Exception ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }
     }

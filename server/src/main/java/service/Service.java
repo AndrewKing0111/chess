@@ -62,4 +62,8 @@ public class Service {
         }
         return null;
     }
+
+    public String getUsername(String authToken) throws DataAccessException {
+        return auths.getUsername(authToken);
+    }
 }

@@ -4,6 +4,7 @@ import chess.*;
 import client.websocket.NotificationObserver;
 import client.websocket.WebSocketFacade;
 import model.GameData;
+import websocket.messages.NotificationMessage;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -15,9 +16,8 @@ import static chess.ChessGame.TeamColor.*;
 import static client.State.*;
 import static ui.EscapeSequences.*;
 
-public class ChessClient {
+public class ChessClient implements NotificationObserver{
     private final ServerFacade serverFacade;
-    private String currentUsername = null;
     private State state = LOGGED_OUT;
     private WebSocketFacade ws;
     private ChessGame.TeamColor currentTeamColor;
@@ -34,7 +34,7 @@ public class ChessClient {
 
         try {
             serverFacade = new ServerFacade("http://localhost:8080");
-            ws = new WebSocketFacade("http://localhost:8080", notificationObserver);
+            ws = new WebSocketFacade("http://localhost:8080", this);
         } catch (Exception ex) {
             printException(ex);
         }
@@ -73,7 +73,6 @@ public class ChessClient {
                 case "login":
                     var result = serverFacade.loginUser(parts[1], parts[2]);
                     authTokens.add(result.authToken());
-                    currentUsername = result.username();
                     state = LOGGED_IN;
                     System.out.printf("Logged in as %s\n", result.username());
                     break;
@@ -148,7 +147,6 @@ public class ChessClient {
                 case "logout":
                     serverFacade.logoutUser(authTokens.getLast());
                     state = LOGGED_OUT;
-                    currentUsername = null;
                     break;
                 case "observe":
                     gameData = getGame(Integer.parseInt(parts[1]));
@@ -347,5 +345,17 @@ public class ChessClient {
             }
         }
 
+    }
+
+    @Override
+    public void notify(NotificationMessage notification) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(SET_TEXT_COLOR_YELLOW)
+                .append("\n[Notification] >>> ")
+                .append(notification.getMessage())
+                .append(RESET_TEXT_COLOR)
+                .append("\n");
+        System.out.print(sb);
+        System.out.printf("[%s] >>> ", state);
     }
 }

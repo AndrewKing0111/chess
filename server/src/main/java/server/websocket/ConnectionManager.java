@@ -12,37 +12,37 @@ import java.util.concurrent.ConcurrentHashMap;
  * Broadcasting is best effort: a failed connection is dropped and never stops the others.
  */
 public class ConnectionManager {
-    private final Map<Connection, String> visitors = new ConcurrentHashMap<>();
+    public record Membership(int gameID, String username) {}
 
-    public void add(Connection connection, String visitorName) {
-        visitors.put(connection, visitorName);
+    private final Map<Connection, Membership> members = new ConcurrentHashMap<>();
+
+    public void add(Connection connection, int gameID, String username) {
+        members.put(connection, new Membership(gameID, username));
     }
 
-    /**
-     * @return the visitor's name, or null if the connection never entered
-     */
-    public String remove(Connection connection) {
-        return visitors.remove(connection);
+    public Membership remove(Connection connection) {
+        return members.remove(connection);
     }
 
-    public void broadcastAll(NotificationMessage notification) {
-        broadcastAll(null, notification);
-    }
+    public void broadcastToGame(int gameID, Connection exclude, ServerMessage message) {
+        String json = message.toJson();
 
-    public void broadcastAll(Connection excludeConnection, ServerMessage notification) {
-        String msg = notification.toJson();
-        for (Connection connection : visitors.keySet()) {
-            if (connection.equals(excludeConnection)) {
+        for (var entry : members.entrySet()) {
+            Connection recipient = entry.getKey();
+            Membership membership = entry.getValue();
+
+            if (membership.gameID() != gameID || recipient.equals(exclude)) {
                 continue;
             }
-            if (!connection.isOpen()) {
-                visitors.remove(connection);
-                continue;
-            }
+
             try {
-                connection.send(msg);
+                if (recipient.isOpen()) {
+                    recipient.send(json);
+                } else {
+                    members.remove(recipient, membership);
+                }
             } catch (IOException ex) {
-                visitors.remove(connection);
+                members.remove(recipient, membership);
             }
         }
     }

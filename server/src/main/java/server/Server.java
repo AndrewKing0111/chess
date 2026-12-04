@@ -19,7 +19,7 @@ public class Server {
     public Server() {
         try {
             service = new Service(new DatabaseDAOFactory());
-            webSocketHandler = new WebSocketHandler(new ConnectionManager());
+            webSocketHandler = new WebSocketHandler(new ConnectionManager(), service);
         } catch (DataAccessException error) {
             System.exit(1);
         }
