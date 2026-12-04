@@ -25,6 +25,7 @@ public class ChessClient implements NotificationObserver{
     private ArrayList<String> authTokens = new ArrayList<>();
     private final Object consoleLock = new Object();
     private boolean promptVisible;
+    private boolean observing = false;
 
     public ChessClient() {
         try {
@@ -59,9 +60,19 @@ public class ChessClient implements NotificationObserver{
             String[] userInputParts = userInput.split(" ");
 
             switch (state) {
-                case LOGGED_OUT -> loggedOutMenu(userInputParts);
-                case LOGGED_IN -> loggedInMenu(userInputParts);
-                case IN_GAME -> inGameMenu(userInputParts);
+                case LOGGED_OUT:
+                    loggedOutMenu(userInputParts);
+                    break;
+                case LOGGED_IN:
+                    loggedInMenu(userInputParts);
+                    break;
+                case IN_GAME:
+                    if (observing) {
+                        observerInGameMenu(userInputParts);
+                    } else {
+                        playerInGameMenu(userInputParts);
+                    }
+                    break;
             }
         }
     }
@@ -124,6 +135,7 @@ public class ChessClient implements NotificationObserver{
                     System.out.println("quit - playing chess");
                     break;
                 case "join":
+                    observing = false;
                     var gameData = getGame(Integer.parseInt(parts[2]));
 
                     if (gameData == null) {
@@ -162,11 +174,17 @@ public class ChessClient implements NotificationObserver{
                     state = LOGGED_OUT;
                     break;
                 case "observe":
-                    gameData = getGame(Integer.parseInt(parts[1]));
-                    if (gameData == null) {
-                        throw new ResponseException(ResponseException.Code.ClientError, "Game not found!");
+                    var watchedGame = getGame(Integer.parseInt(parts[1]));
+                    if (watchedGame == null) {
+                        throw new ResponseException(
+                                ResponseException.Code.ClientError, "Game not found!");
                     }
-                    renderBoard(gameData, WHITE, null);
+
+                    observing = true;
+                    currentTeamColor = WHITE;  // Board perspective
+                    currentGame = watchedGame;
+                    state = IN_GAME;
+                    ws.connect(authTokens.getFirst(), watchedGame.gameID());
                     break;
                 case "quit":
                     System.out.println("Thanks for playing!");
@@ -180,7 +198,7 @@ public class ChessClient implements NotificationObserver{
         }
     }
 
-    private void inGameMenu(String[] parts) {
+    private void playerInGameMenu(String[] parts) {
         try {
             switch (parts[0]) {
                 case "help":
@@ -219,8 +237,9 @@ public class ChessClient implements NotificationObserver{
                     break;
                 case "leave":
                     state = LOGGED_IN;
-                    ws.leave(authTokens.getFirst(), currentGame.gameID());
+                    ws.playerLeave(authTokens.getFirst(), currentGame.gameID());
                     currentGame = null;
+                    observing = false;
                     break;
                 case "move":
                     String[] loc1 = parts[1].split("");
@@ -252,6 +271,60 @@ public class ChessClient implements NotificationObserver{
                         default:
                             System.out.println("Invalid input. Please try again.");
                     }
+                default:
+                    System.out.println("Invalid input. Please try again.");
+            }
+        } catch (Exception ex) {
+            printException(ex);
+        }
+    }
+
+    private void observerInGameMenu(String[] parts) {
+        try {
+            switch (parts[0]) {
+                case "help":
+                    System.out.println("help - with possible commands");
+                    System.out.println("highlight <COLUMN> <ROW> - highlight all possible moves that the specified" +
+                            "chess piece can make.");
+                    System.out.println("leave - exits the game you are currently playing without ending it.");
+                    System.out.println("redraw - redraws the chess board (can help if board fails to update).");
+                    break;
+                case "highlight":
+                    String square = parts[1];
+                    var start = new ChessPosition(
+                            square.charAt(1) - '0',
+                            getNumber(Character.toLowerCase(square.charAt(0))));
+
+                    synchronized (consoleLock) {
+                        var moves = currentGame.game().validMoves(start);
+                        if (moves == null) {
+                            System.out.println("No piece on " + square + ".");
+                            break;
+                        }
+
+                        Set<ChessPosition> highlights = new HashSet<>();
+                        highlights.add(start);
+                        for (var move : moves) {
+                            highlights.add(move.getEndPosition());
+                        }
+
+                        renderBoard(currentGame, currentTeamColor, highlights);
+                    }
+                    break;
+                case "leave":
+                    state = LOGGED_IN;
+                    ws.leave(authTokens.getFirst(), currentGame.gameID(), currentTeamColor, observing);
+                    currentGame = null;
+                    observing = false;
+                    break;
+                case "redraw":
+                    var gameList = serverFacade.listGames(authTokens.getFirst());
+                    for (var game : gameList.games()) {
+                        if (game.gameID() == currentGame.gameID()) {
+                            renderBoard(currentGame, currentTeamColor, null);
+                        }
+                    }
+                    break;
                 default:
                     System.out.println("Invalid input. Please try again.");
             }

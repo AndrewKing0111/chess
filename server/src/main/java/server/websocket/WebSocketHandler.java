@@ -47,7 +47,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                 case CONNECT:
                     connect(connection, command);
                     var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME,
-                            service.getGame(command.getAuthToken(), command.getGameID()), command.getAuthToken());
+                            service.getGame(command.getAuthToken(), command.getGameID()));
                     connections.sendTo(connection, loadGame);
                     break;
                 case MAKE_MOVE:
@@ -55,8 +55,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     makeMove(connection, moveCommand);
                     break;
                 case LEAVE:
-                    leave(connection, command);
-                    break;
+                    var leaveCommand = new Gson().fromJson(ctx.message(), LeaveCommand.class);
+                    leave(connection, leaveCommand);
                 case RESIGN:
                     resign(connection, command);
             }
@@ -150,7 +150,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                 gameData.game().makeMove(command.getMove());
                 service.updateGame(authToken, gameData);
 
-                var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME, gameData, authToken);
+                var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME, gameData);
                 connections.broadcastToGame(gameID, null, loadGame);
             } else {
                 var error = new ErrorMessage("Not your turn.");
@@ -165,19 +165,17 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return (char)(n - 1 + 'a');
     }
 
-    private void leave(Connection connection, UserGameCommand command)
+    private void leave(Connection connection, LeaveCommand command)
             throws DataAccessException{
         String username = service.getUsername(command.getAuthToken());
-        var message = String.format("%s left the game.", username);
-        var notification = new NotificationMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
-        connections.broadcastToGame(command.getGameID(), connection, notification);
-
         var authToken = command.getAuthToken();
         var gameData = service.getGame(authToken, command.getGameID());
-        if (username.equals(gameData.whiteUsername())) {
-            service.leaveGame(authToken, gameData, WHITE);
-        } else if (username.equals(gameData.blackUsername())) {
-            service.leaveGame(authToken, gameData, BLACK);
+        if (!command.isObserving()) {
+            if (username.equals(gameData.whiteUsername())) {
+                service.leaveGame(authToken, gameData, WHITE);
+            } else if (username.equals(gameData.blackUsername())) {
+                service.leaveGame(authToken, gameData, BLACK);
+            }
         }
         removeAndNotify(connection, " left the game.");
     }
