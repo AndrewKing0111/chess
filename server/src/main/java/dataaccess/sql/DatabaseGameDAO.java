@@ -9,6 +9,7 @@ import model.GameListData;
 import model.RequestCreateGame;
 import model.RequestJoinGame;
 
+import javax.xml.crypto.Data;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashSet;
@@ -152,6 +153,16 @@ public class DatabaseGameDAO implements GameDAO {
             } else {
                 throw new DataAccessException("bad request");
             }
+        } catch (SQLException error) {
+            throw new DataAccessException("the server experienced an internal error");
+        }
+    }
+
+    public void updateGame(GameData game) throws DataAccessException {
+        try (Connection conn = DatabaseManager.getConnection()) {
+            var preparedStatement = conn.prepareStatement("UPDATE games SET GameData = ? WHERE gameID = ?");
+            preparedStatement.setString(1, new Gson().toJson(game));
+            preparedStatement.setInt(2, game.gameID());
         } catch (SQLException error) {
             throw new DataAccessException("the server experienced an internal error");
         }

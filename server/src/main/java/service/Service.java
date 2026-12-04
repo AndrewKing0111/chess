@@ -66,4 +66,9 @@ public class Service {
     public String getUsername(String authToken) throws DataAccessException {
         return auths.getUsername(authToken);
     }
+
+    public void updateGame(String authToken, GameData game) throws DataAccessException {
+        auths.checkAuth(authToken);
+        games.updateGame(game);
+    }
 }

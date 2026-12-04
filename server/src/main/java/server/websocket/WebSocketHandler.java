@@ -13,6 +13,7 @@ import model.GameData;
 import service.Service;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
+import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
@@ -96,17 +97,24 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             throw new DataAccessException("Game not found");
         }
 
-        String username = service.getUsername(authToken);
-        var notification = new NotificationMessage(
-                ServerMessage.ServerMessageType.NOTIFICATION,
-                username + " moved " +
-                        gameData.game().getBoard().getPiece(command.getMove().getStartPosition()).getPieceType() +
-                        " from " + command.getMove().getStartPosition() + " to " + command.getMove().getEndPosition() +
-                        ",");
-
         try {
-            gameData.game().makeMove(command.getMove());
-            connections.broadcastToGame(gameID, connection, notification);
+            if (gameData.game().getTeamTurn() == command.getTeamColor()) {
+                gameData.game().makeMove(command.getMove());
+                service.updateGame(authToken, gameData);
+
+                String username = service.getUsername(authToken);
+                var notification = new NotificationMessage(
+                        ServerMessage.ServerMessageType.NOTIFICATION,
+                        username + " moved " +
+                                gameData.game().getBoard().getPiece(command.getMove().getStartPosition()).getPieceType() +
+                                " from " + command.getMove().getStartPosition() + " to " + command.getMove().getEndPosition() +
+                                ",");
+                connections.broadcastToGame(gameID, connection, notification);
+
+                var loadGame = new LoadGameMessage(ServerMessage.ServerMessageType.LOAD_GAME, gameData, authToken);
+                connections.broadcastToGame(gameID, null, loadGame);
+            }
+            throw new DataAccessException("not your turn");
         } catch (InvalidMoveException ex) {
             throw new DataAccessException("illegal move");
         }

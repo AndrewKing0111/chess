@@ -1,14 +1,17 @@
 package client.websocket;
 
+import chess.ChessGame;
 import chess.ChessMove;
 import com.google.gson.Gson;
 import client.ResponseException;
-
+import com.google.gson.JsonObject;
 import jakarta.websocket.*;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
-
+import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -28,10 +31,24 @@ public class WebSocketFacade extends Endpoint {
             WebSocketContainer container = ContainerProvider.getWebSocketContainer();
             this.session = container.connectToServer(this, socketURI);
 
-            // Set incoming message handler
-            this.session.addMessageHandler(String.class, message -> {
-                NotificationMessage notification = new Gson().fromJson(message, NotificationMessage.class);
-                notificationObserver.notify(notification);
+            Gson gson = new Gson();
+
+            session.addMessageHandler(String.class, message -> {
+                var json = gson.fromJson(message, JsonObject.class);
+                var header = gson.fromJson(json, ServerMessage.class);
+
+                switch (header.getServerMessageType()) {
+                    case NOTIFICATION -> notificationObserver.notify(
+                            gson.fromJson(json, NotificationMessage.class));
+
+                    case LOAD_GAME -> {
+                        var loaded = gson.fromJson(json, LoadGameMessage.class);
+                        notificationObserver.loadGame(loaded.getGame());
+                    }
+
+                    case ERROR -> notificationObserver.showError(
+                            json.get("errorMessage").getAsString());
+                }
             });
         } catch (DeploymentException | IOException | URISyntaxException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
@@ -52,9 +69,9 @@ public class WebSocketFacade extends Endpoint {
         }
     }
 
-    public void makeMove(String authToken, int gameID, ChessMove move) throws ResponseException {
+    public void makeMove(String authToken, int gameID, ChessMove move, ChessGame.TeamColor teamColor) throws ResponseException {
         try {
-            var command = new MakeMoveCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID, move);
+            var command = new MakeMoveCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID, move, teamColor);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());

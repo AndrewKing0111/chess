@@ -4,6 +4,7 @@ import chess.*;
 import client.websocket.NotificationObserver;
 import client.websocket.WebSocketFacade;
 import model.GameData;
+import model.GameListData;
 import websocket.messages.NotificationMessage;
 
 import java.io.IOException;
@@ -204,7 +205,7 @@ public class ChessClient implements NotificationObserver{
                             new ChessPosition(Integer.parseInt(loc1[1]), getNumber(loc1[0].charAt(0))),
                             new ChessPosition(Integer.parseInt(loc2[1]), getNumber(loc2[0].charAt(0))),
                             null);
-                    ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move);
+                    ws.makeMove(authTokens.getFirst(), currentGame.gameID(), move, currentTeamColor);
                     break;
                 case "redraw":
                     renderBoard(currentGame, currentTeamColor, null);
@@ -355,6 +356,24 @@ public class ChessClient implements NotificationObserver{
         sb.append(SET_TEXT_COLOR_YELLOW)
                 .append("\n[Notification] >>> ")
                 .append(notification.getMessage())
+                .append(RESET_TEXT_COLOR)
+                .append("\n");
+        System.out.print(sb);
+        System.out.printf("[%s] >>> ", state);
+    }
+
+    @Override
+    public void loadGame(GameData game) {
+        currentGame = game;
+        renderBoard(currentGame, currentTeamColor, null);
+    }
+
+    @Override
+    public void showError(String errorMessage) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(SET_TEXT_COLOR_RED)
+                .append("\n[Error] >>> ")
+                .append(errorMessage)
                 .append(RESET_TEXT_COLOR)
                 .append("\n");
         System.out.print(sb);

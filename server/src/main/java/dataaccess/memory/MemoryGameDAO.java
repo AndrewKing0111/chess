@@ -77,4 +77,9 @@ public class MemoryGameDAO implements GameDAO {
                 throw new DataAccessException("bad request");
         }
     }
+
+    @Override
+    public void updateGame(GameData game) throws DataAccessException {
+        return;
+    }
 }
