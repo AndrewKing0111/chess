@@ -42,8 +42,12 @@ public class WebSocketFacade extends Endpoint {
     public void onOpen(Session session, EndpointConfig endpointConfig) {
     }
 
-    public void connect(UserGameCommand command) {
-
+    public void connect(UserGameCommand command) throws ResponseException {
+        try {
+            this.session.getBasicRemote().sendText(new Gson().toJson(command));
+        } catch (IOException ex) {
+            throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
+        }
     }
 
 //    public void enterPetShop(String visitorName) throws ResponseException {

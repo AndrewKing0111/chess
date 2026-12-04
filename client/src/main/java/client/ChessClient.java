@@ -19,6 +19,7 @@ import static ui.EscapeSequences.*;
 
 public class ChessClient {
     private final ServerFacade serverFacade;
+    private String currentUsername = null;
     private State state = LOGGED_OUT;
     private WebSocketFacade ws;
     private ChessGame.TeamColor currentTeamColor;
@@ -74,6 +75,7 @@ public class ChessClient {
                 case "login":
                     var result = serverFacade.loginUser(parts[1], parts[2]);
                     authTokens.add(result.authToken());
+                    currentUsername = result.username();
                     state = LOGGED_IN;
                     System.out.printf("Logged in as %s\n", result.username());
                     break;
@@ -149,6 +151,7 @@ public class ChessClient {
                 case "logout":
                     serverFacade.logoutUser(authTokens.getLast());
                     state = LOGGED_OUT;
+                    currentUsername = null;
                     break;
                 case "observe":
                     gameData = getGame(Integer.parseInt(parts[1]));

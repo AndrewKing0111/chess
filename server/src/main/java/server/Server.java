@@ -6,17 +6,29 @@ import io.javalin.*;
 import io.javalin.http.Context;
 import model.*;
 import service.Service;
-import websocket.messages.Load_GameServerMessage;
-import websocket.messages.ServerMessage;
+import server.websocket.ConnectionManager;
+import server.websocket.WebSocketHandler;
 
 public class Server {
 
     private final Javalin javalin;
     private Service service;
+    private WebSocketHandler webSocketHandler;
+    private Javalin httpHandler;
 
     public Server() {
         try {
             service = new Service(new DatabaseDAOFactory());
+            webSocketHandler = new WebSocketHandler(new ConnectionManager());
+
+            httpHandler = Javalin.create(config -> config.staticFiles.add("public"))
+                    .post("/ws", this::makeMove)
+                    .get("/ws", this::getGame)
+                    .ws("/ws", ws -> {
+                        ws.onConnect(webSocketHandler);
+                        ws.onMessage(webSocketHandler);
+                        ws.onClose(webSocketHandler);
+                    });
         } catch (DataAccessException error) {
             System.exit(1);
         }
@@ -35,8 +47,14 @@ public class Server {
         javalin.get("/game", this::listGames);
 
         javalin.put("/game", this::joinGame);
+    }
 
-        javalin.put("/ws", this::webSocketHandler);
+    public void makeMove(Context ctx) {
+
+    }
+
+    public void getGame(Context ctx) {
+
     }
 
     public void clear(Context ctx) {
@@ -119,20 +137,6 @@ public class Server {
             service.joinGame(joinRequest);
             ctx.status(200);
             ctx.result("{}");
-        } catch (DataAccessException error) {
-            setCTXState(ctx, error);
-        }
-    }
-
-    public void webSocketHandler(Context ctx) {
-        var serverMessage = new Gson().fromJson(ctx.body(), Load_GameServerMessage.class);
-        try {
-            switch (serverMessage.getServerMessageType()) {
-                case LOAD_GAME:
-                    serverMessage.setGame(service.getGame(serverMessage.getAuthToken(),  serverMessage.getGameID()));
-                    ctx.status(200);
-                    ctx.result(new Gson().toJson(serverMessage));
-            }
         } catch (DataAccessException error) {
             setCTXState(ctx, error);
         }

@@ -1,6 +1,7 @@
 package websocket.messages;
 
 import java.util.Objects;
+import com.google.gson.Gson;
 
 /**
  * Represents a Message the server can send through a WebSocket
@@ -23,6 +24,14 @@ public class ServerMessage {
 
     public ServerMessageType getServerMessageType() {
         return this.serverMessageType;
+    }
+
+    public String toJson() {
+        return new Gson().toJson(this);
+    }
+
+    public String toString() {
+        return toJson();
     }
 
     @Override
